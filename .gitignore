@@ -2,3 +2,7 @@ node_modules/
 dist/
 .env
 __pycache__/
+.venv/
+python/.venv/
+python/*.egg-info/
+.claude/settings.json

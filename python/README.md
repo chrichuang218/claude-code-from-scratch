@@ -13,7 +13,21 @@ pip install -e .
 
 # 设置 API Key
 export ANTHROPIC_API_KEY=sk-ant-...
+```
 
+# 或使用项目级 .claude/settings.json（优先于环境变量）
+```json
+{
+  "api": {
+    "provider": "openai",
+    "apiKey": "sk-xxx",
+    "baseUrl": "https://api.openai.com/v1",
+    "model": "gpt-4o"
+  }
+}
+```
+
+```bash
 # 运行
 mini-claude-py "hello"               # 一次性模式
 mini-claude-py                       # 交互式 REPL

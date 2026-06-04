@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import signal
 import sys
+from pathlib import Path
 
 from .agent import Agent
 from .ui import print_welcome, print_user_prompt, print_error, print_info, print_plan_for_approval, print_plan_approval_options
@@ -46,6 +48,29 @@ def _resolve_permission_mode(args: argparse.Namespace) -> str:
     if args.dont_ask:
         return "dontAsk"
     return "default"
+
+
+def _load_project_api_settings() -> dict:
+    project_root = None
+    for path in [Path.cwd(), *Path.cwd().parents]:
+        if (path / ".git").exists():
+            project_root = path
+            break
+
+    settings_path = (project_root or Path.cwd()) / ".claude" / "settings.json"
+
+    if not settings_path.exists():
+        return {}
+
+    try:
+        settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        raise ValueError(f"Invalid JSON in {settings_path}: {e}") from e
+
+    api_settings = settings.get("api", {})
+    if not isinstance(api_settings, dict):
+        raise ValueError(f"{settings_path}: api must be an object")
+    return api_settings
 
 
 async def run_repl(agent: Agent) -> None:
@@ -228,16 +253,35 @@ Examples:
 """)
         sys.exit(0)
 
+    try:
+        api_settings = _load_project_api_settings()
+    except ValueError as e:
+        print_error(str(e))
+        sys.exit(1)
+
+    settings_provider = str(api_settings.get("provider", "")).lower()
+    settings_api_key = api_settings.get("apiKey") or api_settings.get("api_key")
+    settings_base_url = api_settings.get("baseUrl") or api_settings.get("base_url")
+    settings_model = api_settings.get("model")
+
     permission_mode = _resolve_permission_mode(args)
-    model = args.model or os.environ.get("MINI_CLAUDE_MODEL", "claude-opus-4-6")
-    api_base = args.api_base
+    model = args.model or settings_model or os.environ.get("MINI_CLAUDE_MODEL", "claude-opus-4-6")
+    api_base = args.api_base or settings_base_url
 
     # Resolve API config
     resolved_api_base = api_base
-    resolved_api_key: str | None = None
-    resolved_use_openai = bool(api_base)
+    resolved_api_key: str | None = settings_api_key
+    resolved_use_openai = settings_provider == "openai" or bool(args.api_base)
 
-    if os.environ.get("OPENAI_API_KEY") and os.environ.get("OPENAI_BASE_URL"):
+    if settings_provider == "anthropic":
+        resolved_use_openai = False
+    elif settings_provider and settings_provider != "openai":
+        print_error(".claude/settings.json api.provider must be 'anthropic' or 'openai'.")
+        sys.exit(1)
+
+    if resolved_api_key:
+        pass
+    elif os.environ.get("OPENAI_API_KEY") and os.environ.get("OPENAI_BASE_URL"):
         resolved_api_key = os.environ["OPENAI_API_KEY"]
         resolved_api_base = resolved_api_base or os.environ.get("OPENAI_BASE_URL")
         resolved_use_openai = True

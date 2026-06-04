@@ -221,7 +221,11 @@ class Agent:
         self._openai_messages: list[dict] = []
 
         # Build system prompt
-        self._base_system_prompt = custom_system_prompt or build_system_prompt()
+        provider = "OpenAI-compatible" if self.use_openai else "Anthropic-compatible"
+        self._base_system_prompt = custom_system_prompt or build_system_prompt(
+            model=self.model,
+            provider=provider,
+        )
         if self.permission_mode == "plan":
             self._plan_file_path = self._generate_plan_file_path()
             self._system_prompt = self._base_system_prompt + self._build_plan_mode_prompt()
