@@ -171,6 +171,9 @@ class Agent:
         self.thinking = thinking
         self.model = model
         self.use_openai = bool(api_base)
+        self._api_base = api_base
+        self._anthropic_base_url = anthropic_base_url
+        self._api_key = api_key
         self.is_sub_agent = is_sub_agent
         self.tools = custom_tools or tool_definitions
         self.max_cost_usd = max_cost_usd
@@ -682,7 +685,9 @@ class Agent:
             print_sub_agent_start("skill-fork", inp.get("skill_name", ""))
             sub_agent = Agent(
                 model=self.model,
-                api_base=str(self._openai_client.base_url) if self.use_openai and self._openai_client else None,
+                api_base=self._api_base if self.use_openai else None,
+                anthropic_base_url=self._anthropic_base_url if not self.use_openai else None,
+                api_key=self._api_key,
                 custom_system_prompt=result["prompt"],
                 custom_tools=tools,
                 is_sub_agent=True,
@@ -703,7 +708,7 @@ class Agent:
     # ─── Plan mode helpers ──────────────────────────────────────
 
     def _generate_plan_file_path(self) -> str:
-        d = Path.home() / ".claude" / "plans"
+        d = Path.home() / ".mini-claude" / "plans"
         d.mkdir(parents=True, exist_ok=True)
         return str(d / f"plan-{self.session_id}.md")
 
@@ -826,7 +831,9 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
         config = get_sub_agent_config(agent_type)
         sub_agent = Agent(
             model=self.model,
-            api_base=str(self._openai_client.base_url) if self.use_openai and self._openai_client else None,
+            api_base=self._api_base if self.use_openai else None,
+            anthropic_base_url=self._anthropic_base_url if not self.use_openai else None,
+            api_key=self._api_key,
             custom_system_prompt=config["system_prompt"],
             custom_tools=config["tools"],
             is_sub_agent=True,

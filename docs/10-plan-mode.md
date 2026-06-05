@@ -29,7 +29,7 @@ graph TB
 
 Claude Code 的 Plan Mode 是完整的 EnterPlanMode / ExitPlanMode 工具对：
 
-1. **进入**：切换到 read-only 模式，生成 plan 文件（`~/.claude/plans/` 目录），注入 plan 系统提示约束 Agent 行为
+1. **进入**：切换到 read-only 模式，生成 plan 文件（`~/.mini-claude/plans/` 目录），注入 plan 系统提示约束 Agent 行为
 2. **规划**：Agent 用只读工具探索代码，将实现计划写入 plan 文件
 3. **退出**：Agent 调用 ExitPlanMode，用户看到计划后选择执行方式
 4. **审批**：用户选择清空上下文执行、保留上下文执行、手动审批执行、或继续修改
@@ -189,7 +189,7 @@ Plan 文件路径按会话 ID 生成，确保每个会话有独立的 plan 文�
 // agent.ts — Plan 文件生成
 
 private generatePlanFilePath(): string {
-  const dir = join(homedir(), ".claude", "plans");
+  const dir = join(homedir(), ".mini-claude", "plans");
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   return join(dir, `plan-${this.sessionId}.md`);
 }
@@ -199,7 +199,7 @@ private generatePlanFilePath(): string {
 # agent.py — Plan 文件生成
 
 def _generate_plan_file_path(self) -> str:
-    d = Path.home() / ".claude" / "plans"
+    d = Path.home() / ".mini-claude" / "plans"
     d.mkdir(parents=True, exist_ok=True)
     return str(d / f"plan-{self.session_id}.md")
 ```
@@ -664,7 +664,7 @@ if user_input == "/plan":
 
 ### 为什么 Plan 文件写磁盘？
 
-Plan 文件持久化到 `~/.claude/plans/` 有两个原因：
+Plan 文件持久化到 `~/.mini-claude/plans/` 有两个原因：
 
 1. **Clear-and-execute 选项需要**：清空上下文后，对话历史中的 plan 内容会丢失。但 plan 文件在磁盘上，Agent 可以重新读取。
 2. **跨会话可用**：用户可以 `--resume` 恢复会话时看到之前的 plan，或者手动查看历史 plan 文件。
@@ -681,7 +681,7 @@ Plan 文件持久化到 `~/.claude/plans/` 有两个原因：
 
 | 维度 | Claude Code | mini-claude | 差异 |
 |------|------------|-------------|------|
-| Plan 文件 | 全局 plans 目录 + 语义文件名 | `~/.claude/plans/plan-{sessionId}.md` | 简化命名 |
+| Plan 文件 | 全局 plans 目录 + 语义文件名 | `~/.mini-claude/plans/plan-{sessionId}.md` | 简化命名 |
 | 审批选项 | 多种执行模式 + 权限提示 | 4 种选项（clear/execute/manual/revise） | 核心对齐 |
 | 权限联动 | 深度集成（7 层权限体系） | checkPermission 特殊分支 + plan 文件白名单 | 简化但等效 |
 | 工具加载 | 始终可用 | deferred 延迟加载 | 节省提示词空间 |
