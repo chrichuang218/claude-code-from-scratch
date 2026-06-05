@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 import os
+import select
 import signal
 import sys
 from pathlib import Path
@@ -15,6 +16,11 @@ from .ui import print_welcome, print_user_prompt, print_error, print_info, print
 from .session import load_session, get_latest_session_id
 from .memory import list_memories
 from .skills import discover_skills, resolve_skill_prompt, get_skill_by_name, execute_skill
+
+PASTE_DRAIN_DELAY_S = 0.05
+PASTE_DRAIN_MAX_LINES = 200
+BRACKETED_PASTE_START = "\x1b[200~"
+BRACKETED_PASTE_END = "\x1b[201~"
 
 
 def parse_args() -> argparse.Namespace:
@@ -71,6 +77,43 @@ def _load_project_api_settings() -> dict:
     if not isinstance(api_settings, dict):
         raise ValueError(f"{settings_path}: api must be an object")
     return api_settings
+
+
+def _stdin_has_buffered_input() -> bool:
+    try:
+        if os.name == "nt":
+            import msvcrt
+
+            return msvcrt.kbhit()
+        readable, _, _ = select.select([sys.stdin], [], [], 0)
+        return bool(readable)
+    except Exception:
+        return False
+
+
+def _strip_bracketed_paste_markers(text: str) -> str:
+    return text.replace(BRACKETED_PASTE_START, "").replace(BRACKETED_PASTE_END, "")
+
+
+async def _read_user_input() -> str:
+    first_line = input()
+    lines = [first_line]
+
+    bracketed_paste = BRACKETED_PASTE_START in first_line and BRACKETED_PASTE_END not in first_line
+    await asyncio.sleep(PASTE_DRAIN_DELAY_S)
+
+    while len(lines) < PASTE_DRAIN_MAX_LINES:
+        if not bracketed_paste and not _stdin_has_buffered_input():
+            break
+        try:
+            line = input()
+        except EOFError:
+            break
+        lines.append(line)
+        if bracketed_paste and BRACKETED_PASTE_END in line:
+            break
+
+    return _strip_bracketed_paste_markers("\n".join(lines))
 
 
 async def run_repl(agent: Agent) -> None:
@@ -134,7 +177,7 @@ async def run_repl(agent: Agent) -> None:
     while True:
         print_user_prompt()
         try:
-            line = input()
+            line = await _read_user_input()
         except (EOFError, KeyboardInterrupt):
             print("\nBye!\n")
             break
