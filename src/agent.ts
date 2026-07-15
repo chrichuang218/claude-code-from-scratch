@@ -1264,7 +1264,11 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
             const injectionText = formatMemoriesForInjection(memories);
             const last = this.openaiMessages[this.openaiMessages.length - 1];
             if (last && last.role === "user") {
-              last.content = (last.content || "") + "\n\n" + injectionText;
+              if (typeof last.content === "string") {
+                last.content = last.content + "\n\n" + injectionText;
+              } else if (Array.isArray(last.content)) {
+                last.content.push({ type: "text", text: injectionText });
+              }
             } else {
               this.openaiMessages.push({ role: "user", content: injectionText });
             }
