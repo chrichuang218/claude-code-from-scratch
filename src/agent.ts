@@ -1262,16 +1262,7 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
           const memories = await memoryPrefetch.promise;
           if (memories.length > 0) {
             const injectionText = formatMemoriesForInjection(memories);
-            const last = this.openaiMessages[this.openaiMessages.length - 1];
-            if (last && last.role === "user") {
-              if (typeof last.content === "string") {
-                last.content = last.content + "\n\n" + injectionText;
-              } else if (Array.isArray(last.content)) {
-                last.content.push({ type: "text", text: injectionText });
-              }
-            } else {
-              this.openaiMessages.push({ role: "user", content: injectionText });
-            }
+            this.injectMemoryIntoOpenAIMessages(this.openaiMessages, injectionText);
             for (const m of memories) {
               this.alreadySurfacedMemories.add(m.path);
               this.sessionMemoryBytes += Buffer.byteLength(m.content);
@@ -1395,6 +1386,22 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
       }
 
       this.contextCleared = false;
+    }
+  }
+
+  private injectMemoryIntoOpenAIMessages(
+    messages: OpenAI.ChatCompletionMessageParam[],
+    injectionText: string,
+  ): void {
+    const last = messages[messages.length - 1];
+    if (last && last.role === "user") {
+      if (typeof last.content === "string") {
+        last.content = last.content + "\n\n" + injectionText;
+      } else if (Array.isArray(last.content)) {
+        last.content.push({ type: "text", text: injectionText });
+      }
+    } else {
+      messages.push({ role: "user", content: injectionText });
     }
   }
 
