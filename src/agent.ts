@@ -1304,6 +1304,13 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
       const budget = this.checkBudget();
       if (budget.exceeded) {
         printInfo(`Budget exceeded: ${budget.reason}`);
+        for (const tc of toolCalls) {
+          this.openaiMessages.push({
+            role: "tool",
+            tool_call_id: tc.id,
+            content: `Tool call skipped because the budget was exceeded: ${budget.reason}`
+          });
+        }
         break;
       }
 
@@ -1315,7 +1322,11 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
         if (tc.type !== "function") continue;
         const fnName = tc.function.name;
         let input: Record<string, any>;
-        try { input = JSON.parse(tc.function.arguments); } catch { input = {}; }
+        try {
+          input = JSON.parse(tc.function.arguments);
+        } catch {
+          input = {};
+        }
 
         printToolCall(fnName, input);
 
