@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import chalk from "chalk";
+import { appendSkippedOpenAIToolResults } from "./openai-messages.js";
 import { toolDefinitions, executeTool, checkPermission, CONCURRENCY_SAFE_TOOLS, getActiveToolDefinitions, getDeferredToolNames, type ToolDef, type PermissionMode } from "./tools.js";
 import {
   printAssistantText,
@@ -1304,13 +1305,11 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
       const budget = this.checkBudget();
       if (budget.exceeded) {
         printInfo(`Budget exceeded: ${budget.reason}`);
-        for (const tc of toolCalls) {
-          this.openaiMessages.push({
-            role: "tool",
-            tool_call_id: tc.id,
-            content: `Tool call skipped because the budget was exceeded: ${budget.reason}`
-          });
-        }
+        appendSkippedOpenAIToolResults(
+          this.openaiMessages,
+          toolCalls,
+          `Tool call skipped because the budget was exceeded: ${budget.reason}`,
+        );
         break;
       }
 
@@ -1345,6 +1344,15 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
           this.confirmedPaths.add(perm.message);
         }
         oaiChecked.push({ tc, fnName, input, allowed: true });
+      }
+
+      if (this.abortController?.signal.aborted) {
+        appendSkippedOpenAIToolResults(
+          this.openaiMessages,
+          toolCalls,
+          "Tool call skipped because the request was aborted.",
+        );
+        break;
       }
 
       // Phase 2: Group & execute (parallel for consecutive safe tools)
