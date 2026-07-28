@@ -18,13 +18,50 @@ interface SessionData {
   openaiMessages?: any[];
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  );
+}
+
+function isSessionMetadata(value: unknown): value is SessionMetadata {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.model === "string" &&
+    typeof value.cwd === "string" &&
+    typeof value.startTime === "string" &&
+    typeof value.messageCount === "number"
+  );
+}
+
+function isSessionData(value: unknown): value is SessionData {
+  return (
+    isRecord(value) &&
+    isSessionMetadata(value.metadata) &&
+    (value.anthropicMessages === undefined || Array.isArray(value.anthropicMessages)) &&
+    (value.openaiMessages === undefined || Array.isArray(value.openaiMessages))
+  );
+}
+
+export function parseSessionData(jsonText: string): SessionData | null {
+  try {
+    const parsed: unknown = JSON.parse(jsonText);
+    return isSessionData(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 function ensureDir() {
   if (!existsSync(SESSION_DIR)) mkdirSync(SESSION_DIR, { recursive: true });
 }
 
 export function saveSession(
   id: string,
-  data: Omit<SessionData, "metadata"> & { metadata: SessionMetadata }
+  data: SessionData
 ): void {
   ensureDir();
   writeFileSync(join(SESSION_DIR, `${id}.json`), JSON.stringify(data, null, 2));
@@ -34,7 +71,7 @@ export function loadSession(id: string): SessionData | null {
   const file = join(SESSION_DIR, `${id}.json`);
   if (!existsSync(file)) return null;
   try {
-    return JSON.parse(readFileSync(file, "utf-8"));
+    return parseSessionData(readFileSync(file, "utf-8"));
   } catch {
     return null;
   }
@@ -46,13 +83,16 @@ export function listSessions(): SessionMetadata[] {
   return files
     .map((f) => {
       try {
-        const data = JSON.parse(readFileSync(join(SESSION_DIR, f), "utf-8"));
-        return data.metadata as SessionMetadata;
+        const data = parseSessionData(readFileSync(join(SESSION_DIR, f), "utf-8"));
+        return data?.metadata ?? null;
       } catch {
         return null;
       }
     })
-    .filter(Boolean) as SessionMetadata[];
+    .filter(
+      (metadata): metadata is SessionMetadata =>
+        metadata !== null,
+    );
 }
 
 export function getLatestSessionId(): string | null {
