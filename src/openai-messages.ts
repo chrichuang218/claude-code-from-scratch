@@ -2,7 +2,7 @@ import type OpenAI from "openai";
 
 export function appendSkippedOpenAIToolResults(
   messages: OpenAI.ChatCompletionMessageParam[],
-  toolCalls: OpenAI.ChatCompletionMessageToolCall[],
+  toolCalls: readonly OpenAI.ChatCompletionMessageToolCall[],
   reason: string,
 ): void {
   for (const toolCall of toolCalls) {
