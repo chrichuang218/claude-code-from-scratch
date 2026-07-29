@@ -55,20 +55,21 @@ export function parseSessionData(jsonText: string): SessionData | null {
   }
 }
 
-function ensureDir() {
-  if (!existsSync(SESSION_DIR)) mkdirSync(SESSION_DIR, { recursive: true });
+function ensureDir(sessionDir: string = SESSION_DIR) {
+  if (!existsSync(sessionDir)) mkdirSync(sessionDir, { recursive: true });
 }
 
 export function saveSession(
   id: string,
-  data: SessionData
+  data: SessionData,
+  sessionDir: string = SESSION_DIR,
 ): void {
-  ensureDir();
-  writeFileSync(join(SESSION_DIR, `${id}.json`), JSON.stringify(data, null, 2));
+  ensureDir(sessionDir);
+  writeFileSync(join(sessionDir, `${id}.json`), JSON.stringify(data, null, 2));
 }
 
-export function loadSession(id: string): SessionData | null {
-  const file = join(SESSION_DIR, `${id}.json`);
+export function loadSession(id: string, sessionDir: string = SESSION_DIR): SessionData | null {
+  const file = join(sessionDir, `${id}.json`);
   if (!existsSync(file)) return null;
   try {
     return parseSessionData(readFileSync(file, "utf-8"));

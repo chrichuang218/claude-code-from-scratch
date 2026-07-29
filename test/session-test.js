@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { parseSessionData } from "../dist/session.js";
+import { loadSession, parseSessionData, saveSession } from "../dist/session.js";
 
 const invalidSession = JSON.stringify({
   metadata: {
@@ -30,5 +33,14 @@ assert.deepEqual(
   parseSessionData(JSON.stringify(validSession)),
   validSession,
 );
+
+const tempRoot = mkdtempSync(join(tmpdir(), "mini-claude-session-"));
+const sessionDir = join(tempRoot, "sessions"); // 此目录尚不存在
+try {
+  saveSession("roundtrip", validSession, sessionDir);
+  assert.deepEqual(loadSession("roundtrip", sessionDir), validSession);
+} finally {
+  rmSync(tempRoot, { recursive: true, force: true });
+}
 
 console.log("Session parser validation tests passed.");
