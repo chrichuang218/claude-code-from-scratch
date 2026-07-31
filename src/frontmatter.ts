@@ -2,7 +2,7 @@
 // Handles simple `key: value` pairs between `---` delimiters.
 
 export interface FrontmatterResult {
-  meta: Record<string, string>;
+  meta: Partial<Record<string, string>>;
   body: string;
 }
 
