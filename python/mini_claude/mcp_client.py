@@ -2,7 +2,7 @@
 MCP Client — connects to stdio-based MCP servers, discovers and forwards tool calls.
 Uses raw JSON-RPC over stdio (no SDK dependency for simplicity).
 
-Config is read from .claude/settings.json and ~/.claude/settings.json:
+Config is read from .mini-claude/settings.json:
   { "mcpServers": { "name": { "command": "...", "args": [...], "env": {...} } } }
 
 Each MCP tool is exposed with a "mcp__serverName__toolName" prefix to avoid conflicts.
@@ -16,6 +16,8 @@ import os
 import subprocess
 from pathlib import Path
 from typing import Any
+
+from .paths import get_mini_claude_root
 
 
 # ─── Single MCP connection (one per server) ──────────────────
@@ -223,17 +225,8 @@ class McpManager:
     def _load_configs(self) -> dict[str, dict]:
         merged: dict[str, dict] = {}
 
-        # 1. Global: ~/.claude/settings.json
-        global_path = Path.home() / ".claude" / "settings.json"
-        self._merge_config_file(global_path, merged)
-
-        # 2. Project: .claude/settings.json (cwd)
-        project_path = Path.cwd() / ".claude" / "settings.json"
+        project_path = get_mini_claude_root() / "settings.json"
         self._merge_config_file(project_path, merged)
-
-        # 3. Also check .mcp.json (Claude Code convention)
-        mcp_json_path = Path.cwd() / ".mcp.json"
-        self._merge_config_file(mcp_json_path, merged)
 
         return merged
 

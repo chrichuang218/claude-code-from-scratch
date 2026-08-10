@@ -1,4 +1,4 @@
-// MCP integration: a project .claude/settings.json declares a real external MCP
+// MCP integration: a project .mini-claude/settings.json declares a real external MCP
 // server (spawned as a stdio subprocess by the CLI's McpManager); the model calls
 // its prefixed tool (mcp__demo__add) and the result flows back through the chat
 // loop. Exercises real MCP discovery + JSON-RPC routing end-to-end, both backends.
@@ -21,7 +21,7 @@ for (const backend of ["openai", "anthropic"]) {
   test(`[${backend}] MCP: external server tool is discovered, called, result fed back`, async () => {
     const { stdout, code, servedLog } = await runReplInteractive({
       backend, gitInit: true,
-      sandboxFiles: { ".claude/settings.json": settings },
+      sandboxFiles: { ".mini-claude/settings.json": settings },
       // final reply is a MARKER ONLY — the "42" must come from the MCP server.
       steps: [{ send: "use the demo add tool to add 17 and 25" }, { wait: /MCP_DONE|Denied|error/i }],
       script: {

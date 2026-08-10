@@ -8,11 +8,18 @@ import os
 import signal
 import sys
 
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except AttributeError:
+    pass
+
 from .agent import Agent
 from .ui import print_welcome, print_user_prompt, print_error, print_info, print_plan_for_approval, print_plan_approval_options
 from .session import load_session, get_latest_session_id
 from .memory import list_memories
 from .skills import discover_skills, resolve_skill_prompt, get_skill_by_name, execute_skill
+from .config import apply_project_settings, load_project_settings
 
 
 def parse_args() -> argparse.Namespace:
@@ -182,7 +189,7 @@ async def run_repl(agent: Agent) -> None:
         if inp == "/skills":
             skills = discover_skills()
             if not skills:
-                print_info("No skills found. Add skills to .claude/skills/<name>/SKILL.md")
+                print_info("No skills found. Add skills to .mini-claude/skills/{user,project}/<name>/SKILL.md")
             else:
                 print_info(f"{len(skills)} skills:")
                 for s in skills:
@@ -266,6 +273,14 @@ Examples:
 """)
         sys.exit(0)
 
+    try:
+        project_settings = load_project_settings()
+        if project_settings:
+            apply_project_settings(project_settings)
+    except ValueError as error:
+        print_error(str(error))
+        sys.exit(1)
+
     permission_mode = _resolve_permission_mode(args)
     model = args.model or os.environ.get("MINI_CLAUDE_MODEL", "claude-opus-4-6")
     api_base = args.api_base
@@ -309,6 +324,7 @@ Examples:
         api_base=resolved_api_base if resolved_use_openai else None,
         anthropic_base_url=resolved_api_base if not resolved_use_openai else None,
         api_key=resolved_api_key,
+        proxy_url=os.environ.get("MINI_CLAUDE_PROXY_URL"),
     )
 
     # Resume session

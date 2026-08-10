@@ -6,6 +6,7 @@ import { buildMemoryPromptSection } from "./memory.js";
 import { buildSkillDescriptions } from "./skills.js";
 import { buildAgentDescriptions } from "./subagent.js";
 import { getDeferredToolNames } from "./tools.js";
+import { getMiniClaudeRoot } from "./paths.js";
 
 // ─── @include resolution ─────────────────────────────────────
 // Resolves @./path, @~/path, @/path references in CLAUDE.md files.
@@ -46,10 +47,10 @@ function resolveIncludes(
   });
 }
 
-// ─── .claude/rules/*.md auto-loader ─────────────────────────
+// ─── .mini-claude/rules/*.md auto-loader ────────────────────
 
 function loadRulesDir(dir: string): string {
-  const rulesDir = join(dir, ".claude", "rules");
+  const rulesDir = join(getMiniClaudeRoot(dir), "rules");
   if (!existsSync(rulesDir)) return "";
   try {
     const files = readdirSync(rulesDir)
@@ -88,7 +89,7 @@ export function loadClaudeMd(): string {
     if (parent === dir) break;
     dir = parent;
   }
-  // Load .claude/rules/*.md from cwd
+  // Load .mini-claude/rules/*.md from cwd
   const rules = loadRulesDir(process.cwd());
   const claudeMd = parts.length > 0
     ? "\n\n# Project Instructions (CLAUDE.md)\n" + parts.join("\n\n---\n\n")

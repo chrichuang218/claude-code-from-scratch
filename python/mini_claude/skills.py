@@ -1,4 +1,4 @@
-"""Skills system — discover, parse, and execute .claude/skills/*/SKILL.md
+"""Skills system — discover .mini-claude/skills/{user,project}/*/SKILL.md.
 Mirrors Claude Code's skill architecture: frontmatter metadata + prompt templates."""
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .frontmatter import parse_frontmatter
+from .paths import get_mini_claude_root
 
 # ─── Types ──────────────────────────────────────────────────
 
@@ -37,12 +38,14 @@ def discover_skills() -> list[SkillDefinition]:
 
     skills: dict[str, SkillDefinition] = {}
 
-    # User-level skills (lower priority)
-    user_dir = Path.home() / ".claude" / "skills"
+    skills_dir = get_mini_claude_root() / "skills"
+    user_dir = skills_dir / "user"
+    project_dir = skills_dir / "project"
+
+    # Simulated user-level skills (lower priority)
     _load_skills_from_dir(user_dir, "user", skills)
 
     # Project-level skills (higher priority, overwrites)
-    project_dir = Path.cwd() / ".claude" / "skills"
     _load_skills_from_dir(project_dir, "project", skills)
 
     _cached_skills = list(skills.values())

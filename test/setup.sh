@@ -6,8 +6,10 @@ set -e
 
 echo "=== Mini Claude 测试环境配置 ==="
 
-# 1. 创建 .mcp.json（MCP 服务器配置）
-cat > .mcp.json << 'EOF'
+# 1. 在没有本地配置时创建 MCP-only 配置；绝不覆盖私人 settings.json
+if [ ! -f .mini-claude/settings.json ]; then
+mkdir -p .mini-claude
+cat > .mini-claude/settings.json << 'EOF'
 {
   "mcpServers": {
     "test": {
@@ -17,20 +19,20 @@ cat > .mcp.json << 'EOF'
   }
 }
 EOF
-echo "✓ 创建 .mcp.json (MCP 测试服务器)"
+touch .mini-claude/.test-settings-created
+echo "✓ 创建 .mini-claude/settings.json (MCP 测试服务器)"
+else
+echo "✓ 保留已有 .mini-claude/settings.json"
+fi
 
-# 2. 复制 skill 到 .claude/skills/
-mkdir -p .claude/skills
-cp -r test/skills/* .claude/skills/
-echo "✓ 安装测试 skills (greet, commit)"
+# 2. 测试 skills、rules 和 reviewer agent 已随仓库提供
+echo "✓ 使用 .mini-claude 中的测试 skills、rules 和 reviewer agent"
 
 # 3. 创建测试用的 CLAUDE.md（含 @include）
-mkdir -p .claude/rules
-echo "When the user greets you, respond in Chinese (中文)." > .claude/rules/chinese-greeting.md
 cat > CLAUDE.md << 'EOF'
 # Test Project Rules
 
-@./.claude/rules/chinese-greeting.md
+@./.mini-claude/rules/chinese-greeting.md
 
 This is a test project for mini-claude feature validation.
 EOF
@@ -50,26 +52,7 @@ const name = 'Alice';
 EOF
 echo "✓ 创建 test/quote-test.js (引号规范化测试)"
 
-# 6. 创建自定义 agent 定义（Test 19: 自定义 Agent）
-mkdir -p .claude/agents
-cat > .claude/agents/reviewer.md << 'EOF'
----
-name: reviewer
-description: Code review specialist — analyzes code quality and suggests improvements
-allowed-tools: read_file,list_files,grep_search
----
-You are a code review specialist. Analyze the given code for:
-1. Code quality issues
-2. Potential bugs
-3. Style inconsistencies
-4. Missing error handling
-
-Be concise. Only report actual issues, not stylistic preferences.
-Return a structured review with severity levels: [critical], [warning], [info].
-EOF
-echo "✓ 创建 .claude/agents/reviewer.md (自定义 agent 测试)"
-
-# 7. 检查 .env
+# 6. 检查 .env
 if [ -f .env ]; then
     echo "✓ .env 已存在"
 else

@@ -6,6 +6,7 @@ import { printWelcome, printUserPrompt, printError, printInfo, printPlanForAppro
 import { loadSession, getLatestSessionId } from "./session.js";
 import { listMemories } from "./memory.js";
 import { discoverSkills, resolveSkillPrompt, getSkillByName, executeSkill } from "./skills.js";
+import { applyProjectSettings, loadProjectSettings } from "./config.js";
 import type { PermissionMode } from "./tools.js";
 
 interface ParsedArgs {
@@ -272,7 +273,7 @@ async function runRepl(agent: Agent) {
       if (input === "/skills") {
         const skills = discoverSkills();
         if (skills.length === 0) {
-          printInfo("No skills found. Add skills to .claude/skills/<name>/SKILL.md");
+          printInfo("No skills found. Add skills to .mini-claude/skills/{user,project}/<name>/SKILL.md");
         } else {
           printInfo(`${skills.length} skills:`);
           for (const s of skills) {
@@ -333,6 +334,9 @@ async function runRepl(agent: Agent) {
 }
 
 async function main() {
+  const projectSettings = loadProjectSettings();
+  if (projectSettings) applyProjectSettings(projectSettings);
+
   const { permissionMode, model, apiBase, prompt, resume, thinking, maxCost, maxTurns } = parseArgs();
 
   // Resolve API config from env vars (API keys only via env, not CLI)

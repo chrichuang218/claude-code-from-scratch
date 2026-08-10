@@ -2,7 +2,7 @@
  * MCP Client — connects to stdio-based MCP servers, discovers and forwards tool calls.
  * Uses raw JSON-RPC over stdio (no SDK dependency for simplicity).
  *
- * Config is read from .claude/settings.json and ~/.claude/settings.json:
+ * Config is read from .mini-claude/settings.json:
  *   { "mcpServers": { "name": { "command": "...", "args": [...], "env": {...} } } }
  *
  * Each MCP tool is exposed with a "mcp__serverName__toolName" prefix to avoid conflicts.
@@ -11,8 +11,8 @@
 import { spawn, type ChildProcess } from "child_process";
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
-import { homedir } from "os";
 import { createInterface, type Interface } from "readline";
+import { getMiniClaudeRoot } from "./paths.js";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -241,17 +241,8 @@ export class McpManager {
   private loadConfigs(): Record<string, McpServerConfig> {
     const merged: Record<string, McpServerConfig> = {};
 
-    // 1. Global: ~/.claude/settings.json
-    const globalPath = join(homedir(), ".claude", "settings.json");
-    this.mergeConfigFile(globalPath, merged);
-
-    // 2. Project: .claude/settings.json (cwd)
-    const projectPath = join(process.cwd(), ".claude", "settings.json");
+    const projectPath = join(getMiniClaudeRoot(), "settings.json");
     this.mergeConfigFile(projectPath, merged);
-
-    // 3. Also check .mcp.json (Claude Code convention)
-    const mcpJsonPath = join(process.cwd(), ".mcp.json");
-    this.mergeConfigFile(mcpJsonPath, merged);
 
     return merged;
   }

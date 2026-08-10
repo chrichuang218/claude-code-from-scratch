@@ -1,7 +1,7 @@
 // Integration harness: start the mock LLM, run the REAL mini-claude CLI (node or
 // python) as a subprocess wired to the mock, drive it, capture stdout. This
 // exercises the actual REPL / chat loop / permission wiring end-to-end with no
-// network and full isolation (a throwaway HOME + cwd, so the real ~/.claude —
+// network and full isolation (a throwaway HOME + cwd, so real local settings —
 // skills, memory, settings, MCP servers — can neither pollute nor be polluted).
 //
 // Two drive modes:
@@ -141,7 +141,7 @@ function initSandbox(gitInit, files = {}) {
     writeFileSync(join(sandbox, "README.md"), "hi\n");
     g(["add", "-A"]); g(["commit", "-qm", "init"]);
   }
-  // Seed arbitrary files into the sandbox (e.g. .claude/settings.json for MCP).
+  // Seed arbitrary files into the sandbox (e.g. .mini-claude/settings.json for MCP).
   for (const [rel, content] of Object.entries(files)) {
     const p = join(sandbox, rel);
     mkdirSync(dirname(p), { recursive: true });

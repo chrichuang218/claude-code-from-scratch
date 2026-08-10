@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import chalk from "chalk";
+import { ProxyAgent } from "undici";
 import { toolDefinitions, executeTool, checkPermission, CONCURRENCY_SAFE_TOOLS, getActiveToolDefinitions, getDeferredToolNames, truncateResult, type ToolDef, type PermissionMode } from "./tools.js";
 import {
   printAssistantText,
@@ -39,6 +40,7 @@ import { randomUUID } from "crypto";
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 import { homedir } from "os";
+import { getMiniClaudeRoot } from "./paths.js";
 
 // ─── Retry with exponential backoff ──────────────────────────
 
@@ -158,6 +160,7 @@ interface AgentOptions {
 export class Agent {
   private anthropicClient?: Anthropic;
   private openaiClient?: OpenAI;
+  private proxyAgent?: ProxyAgent;
   private useOpenAI: boolean;
   private permissionMode: PermissionMode;
   private thinking: boolean;
@@ -306,10 +309,16 @@ export class Agent {
       !Number.isNaN(Number(process.env.MINI_CLAUDE_SDK_MAX_RETRIES))
         ? { maxRetries: Number(process.env.MINI_CLAUDE_SDK_MAX_RETRIES) }
         : {};
+    const proxyURL = process.env.MINI_CLAUDE_PROXY_URL;
+    this.proxyAgent = proxyURL ? new ProxyAgent(proxyURL) : undefined;
+    const fetchOptions = this.proxyAgent
+      ? { dispatcher: this.proxyAgent }
+      : undefined;
     if (this.useOpenAI) {
       this.openaiClient = new OpenAI({
         baseURL: options.apiBase,
         apiKey: options.apiKey,
+        fetchOptions,
         ...sdkRetries,
       });
       this.openaiMessages.push({ role: "system", content: this.systemPrompt });
@@ -317,6 +326,7 @@ export class Agent {
       this.anthropicClient = new Anthropic({
         apiKey: options.apiKey,
         ...(options.anthropicBaseURL ? { baseURL: options.anthropicBaseURL } : {}),
+        fetchOptions,
         ...sdkRetries,
       });
     }
@@ -1368,6 +1378,7 @@ export class Agent {
     if (this.mcpInitialized) {
       await this.mcpManager.disconnectAll();
     }
+    await this.proxyAgent?.close();
   }
 
   private async startMemoryPrefetchForTurn(userMessage: string, messages: any[]): Promise<void> {
@@ -1440,6 +1451,8 @@ export class Agent {
       } catch (e: any) {
         printSubAgentEnd("skill-fork", input.skill_name);
         return `Skill fork error: ${e.message}`;
+      } finally {
+        await subAgent.close();
       }
     }
 
@@ -1450,7 +1463,7 @@ export class Agent {
   // ─── Plan mode helpers ──────────────────────────────────────
 
   private generatePlanFilePath(): string {
-    const dir = join(homedir(), ".claude", "plans");
+    const dir = join(getMiniClaudeRoot(), "plans");
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
     return join(dir, `plan-${this.sessionId}.md`);
   }
@@ -1601,6 +1614,8 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
     } catch (e: any) {
       printSubAgentEnd(type, description);
       return `Sub-agent error: ${e.message}`;
+    } finally {
+      await subAgent.close();
     }
   }
 

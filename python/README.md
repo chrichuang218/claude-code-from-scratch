@@ -10,8 +10,12 @@
 # 安装（需要 Python 3.11+）
 cd python
 pip install -e .
+cd ..
 
-# 设置 API Key
+# 项目根目录下复制并填写共享配置（TS/Python 共用，且 Git ignored）
+cp .mini-claude/settings.example.json .mini-claude/settings.json
+
+# 或继续使用环境变量
 export ANTHROPIC_API_KEY=sk-ant-...
 
 # 运行
@@ -44,4 +48,5 @@ OPENAI_API_KEY=sk-xxx mini-claude-py --api-base https://api.openai.com/v1 --mode
 
 - `anthropic` — Anthropic SDK（流式）
 - `openai` — OpenAI SDK（兼容后端）
+- `httpx` — HTTP 客户端与项目级代理支持
 - `rich` — 终端彩色输出

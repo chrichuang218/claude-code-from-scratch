@@ -12,6 +12,7 @@ from .memory import build_memory_prompt_section
 from .skills import build_skill_descriptions
 from .subagent import build_agent_descriptions
 from .tools import get_deferred_tool_names
+from .paths import get_mini_claude_root
 
 # ─── System prompt template (embedded) ──────────────────────
 
@@ -132,8 +133,8 @@ def _resolve_includes(
 
 
 def _load_rules_dir(directory: Path) -> str:
-    """Load all .md files from .claude/rules/ directory."""
-    rules_dir = directory / ".claude" / "rules"
+    """Load all .md files from .mini-claude/rules/ directory."""
+    rules_dir = get_mini_claude_root(directory) / "rules"
     if not rules_dir.is_dir():
         return ""
     try:
@@ -170,7 +171,7 @@ def load_claude_md() -> str:
         if parent == d:
             break
         d = parent
-    # Load .claude/rules/*.md from cwd
+    # Load .mini-claude/rules/*.md from cwd
     rules = _load_rules_dir(Path.cwd())
     claude_md = ""
     if parts:

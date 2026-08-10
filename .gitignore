@@ -3,7 +3,14 @@ dist/
 dist-test/
 .env
 __pycache__/
+.venv/
+python/.venv/
+python/*.egg-info/
 steps/dist/
+
+# Local Mini Claude credentials. Copy settings.example.json to settings.json.
+.mini-claude/settings.json
+.mini-claude/.test-settings-created
 
 # mini-claude demo artifacts (sessions/memory/skills the steps demos create)
 .mini-session.json

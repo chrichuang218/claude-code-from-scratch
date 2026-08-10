@@ -6,11 +6,10 @@ set -e
 
 echo "=== 清理测试环境 ==="
 
-rm -f .mcp.json
 rm -f CLAUDE.md
-rm -rf .claude/skills/greet .claude/skills/commit
-rm -rf .claude/rules
-rm -rf .claude/agents
+if [ -f .mini-claude/.test-settings-created ]; then
+    rm -f .mini-claude/settings.json .mini-claude/.test-settings-created
+fi
 rm -f test/quote-test.js
 rm -rf test/tmp
 rm -rf ~/.mini-claude/projects/*/memory/*

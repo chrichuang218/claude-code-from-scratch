@@ -2,11 +2,11 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSy
 import { execSync, execFileSync } from "child_process";
 import { glob } from "glob";
 import { dirname, join, basename, extname, resolve } from "path";
-import { homedir } from "os";
 
 const isWin = process.platform === "win32";
 import { getMemoryDir } from "./memory.js";
 import type Anthropic from "@anthropic-ai/sdk";
+import { getMiniClaudeRoot } from "./paths.js";
 // Note: skill execution is handled in agent.ts (supports fork mode)
 
 // ─── Permission modes ──────────────────────────────────────
@@ -151,7 +151,7 @@ export const toolDefinitions: ToolDef[] = [
   {
     name: "skill",
     description:
-      "Invoke a registered skill by name. Skills are prompt templates loaded from .claude/skills/. Returns the skill's resolved prompt to follow.",
+      "Invoke a registered skill by name. Skills are prompt templates loaded from .mini-claude/skills/user/ and .mini-claude/skills/project/. Returns the skill's resolved prompt to follow.",
     input_schema: {
       type: "object" as const,
       properties: {
@@ -543,7 +543,7 @@ export function isDangerous(command: string): boolean {
   return DANGEROUS_PATTERNS.some((p) => p.test(command));
 }
 
-// ─── Permission rules (.claude/settings.json) ───────────────
+// ─── Permission rules (.mini-claude/settings.json) ──────────
 
 interface ParsedRule {
   tool: string;
@@ -578,12 +578,9 @@ export function loadPermissionRules(): PermissionRules {
   const allow: ParsedRule[] = [];
   const deny: ParsedRule[] = [];
 
-  // Load from user-level settings (~/.claude/settings.json)
-  const userSettings = loadSettings(join(homedir(), ".claude", "settings.json"));
-  // Load from project-level settings (.claude/settings.json)
-  const projectSettings = loadSettings(join(process.cwd(), ".claude", "settings.json"));
+  const projectSettings = loadSettings(join(getMiniClaudeRoot(), "settings.json"));
 
-  for (const settings of [userSettings, projectSettings]) {
+  for (const settings of [projectSettings]) {
     if (!settings?.permissions) continue;
     if (Array.isArray(settings.permissions.allow)) {
       for (const r of settings.permissions.allow) allow.push(parseRule(r));
