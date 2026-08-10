@@ -7,7 +7,7 @@ Give the Agent reusable prompt modules: defined once by the user, invoked repeat
 ```mermaid
 graph TB
     subgraph Skills System
-        Discover[Scan .claude/skills/] --> Parse[Parse SKILL.md<br/>frontmatter + template]
+        Discover[Scan .mini-claude/skills/{user,project}/] --> Parse[Parse SKILL.md<br/>frontmatter + template]
         Parse --> Inject[Inject into system prompt<br/>skills variable]
         Parse --> Invoke{Invocation method}
         Invoke -->|User /name| REPL[CLI direct execution]
@@ -68,8 +68,8 @@ Project skill directory: ${CLAUDE_SKILL_DIR}
 
 ```mermaid
 flowchart LR
-    U["~/.claude/skills/*"] -->|Lower priority| Map["Map<name, Skill>"]
-    P[".claude/skills/*"] -->|Higher priority override| Map
+    U[".mini-claude/skills/user/*"] -->|Lower priority| Map["Map<name, Skill>"]
+    P[".mini-claude/skills/project/*"] -->|Higher priority override| Map
     Map --> Cache["cachedSkills[]"]
 ```
 
@@ -85,8 +85,9 @@ export function discoverSkills(): SkillDefinition[] {
 
   const skills = new Map<string, SkillDefinition>();
 
-  loadSkillsFromDir(join(homedir(), ".claude", "skills"), "user", skills);
-  loadSkillsFromDir(join(process.cwd(), ".claude", "skills"), "project", skills);
+  const skillsDir = join(getMiniClaudeRoot(), "skills");
+  loadSkillsFromDir(join(skillsDir, "user"), "user", skills);
+  loadSkillsFromDir(join(skillsDir, "project"), "project", skills);
 
   cachedSkills = Array.from(skills.values());
   return cachedSkills;
@@ -106,8 +107,9 @@ def discover_skills() -> list[SkillDefinition]:
 
     skills: dict[str, SkillDefinition] = {}
 
-    _load_skills_from_dir(Path.home() / ".claude" / "skills", "user", skills)
-    _load_skills_from_dir(Path.cwd() / ".claude" / "skills", "project", skills)
+    skills_dir = get_mini_claude_root() / "skills"
+    _load_skills_from_dir(skills_dir / "user", "user", skills)
+    _load_skills_from_dir(skills_dir / "project", "project", skills)
 
     _cached_skills = list(skills.values())
     return _cached_skills

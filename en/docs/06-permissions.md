@@ -46,7 +46,7 @@ Claude Code executes code in real environments -- reading and writing files, run
 
 A few design details worth understanding:
 
-**`bypassPermissions` (--yolo) doesn't actually bypass everything**. The source code check order is: first check deny rules (if hit, reject immediately) -> then check bypass-immune paths (`.git/`, `.claude/`, etc. still require confirmation) -> only then skip normal confirmation. Administrators can constrain `--yolo` through deny rules.
+**`bypassPermissions` (`--yolo`) directly allows every tool call**, including writes under `.mini-claude/`. Use it only in local scenarios where the user explicitly accepts that risk; do not use this mode when deny rules must remain enforceable.
 
 **Why Layer 4 doesn't use regex**: Shell syntax is complex. Faced with a command like `echo hello$(rm -rf /)`, regex sees `echo hello`, but what actually executes is `rm -rf /`. tree-sitter actually parses the AST, and structures it doesn't understand (command substitution, variable expansion, control flow, etc.) are all marked as `too-complex`, requiring user confirmation.
 
@@ -60,7 +60,7 @@ A few design details worth understanding:
 
 ## Our Implementation
 
-We simplify the 7 layers down to **4 layers**: dangerous command detection, permission rule system, unified permission check, and session-level whitelist. The 8 rule sources are simplified to **2** (user-level + project-level), and the 3 rule behaviors are simplified to **2** (allow + deny).
+We simplify the 7 layers down to **4 layers**: dangerous command detection, permission rule system, unified permission check, and session-level whitelist. The 8 rule sources are simplified to one project-local `.mini-claude/settings.json`, and the 3 rule behaviors are simplified to **2** (allow + deny).
 
 ### 1. Dangerous Command Detection
 
@@ -165,7 +165,7 @@ def _parse_rule(rule: str) -> dict:
 
 #### Loading Rules (loadPermissionRules)
 
-Rules from both files are **appended** to the same array (not overwritten), so user-level and project-level rules coexist. Results are cached in memory -- with dozens to hundreds of tool calls per session, reading from disk every time is unnecessary.
+Rules are loaded only from the project's `.mini-claude/settings.json`. Results are cached in memory -- with dozens to hundreds of tool calls per session, reading from disk every time is unnecessary.
 
 <!-- tabs:start -->
 #### **TypeScript**
@@ -180,10 +180,9 @@ export function loadPermissionRules(): PermissionRules {
   const allow: ParsedRule[] = [];
   const deny: ParsedRule[] = [];
 
-  const userSettings = loadSettings(join(homedir(), ".claude", "settings.json"));
-  const projectSettings = loadSettings(join(process.cwd(), ".claude", "settings.json"));
+  const projectSettings = loadSettings(join(getMiniClaudeRoot(), "settings.json"));
 
-  for (const settings of [userSettings, projectSettings]) {
+  for (const settings of [projectSettings]) {
     if (!settings?.permissions) continue;
     if (Array.isArray(settings.permissions.allow)) {
       for (const r of settings.permissions.allow) allow.push(parseRule(r));
@@ -211,10 +210,9 @@ def load_permission_rules() -> dict:
     allow: list[dict] = []
     deny: list[dict] = []
 
-    user_settings = _load_settings(Path.home() / ".claude" / "settings.json")
-    project_settings = _load_settings(Path.cwd() / ".claude" / "settings.json")
+    project_settings = _load_settings(get_mini_claude_root() / "settings.json")
 
-    for settings in [user_settings, project_settings]:
+    for settings in [project_settings]:
         if not settings or "permissions" not in settings:
             continue
         perms = settings["permissions"]
@@ -571,12 +569,12 @@ mini-claude --accept-edits "..."   # acceptEdits
 mini-claude --dont-ask "..."       # dontAsk (CI environments)
 ```
 
-In `plan` mode, the model can also dynamically switch via the `enter_plan_mode` / `exit_plan_mode` tools. The system generates a plan file path (`~/.claude/plans/plan-<sessionId>.md`) as the only writable file.
+In `plan` mode, the model can also dynamically switch via the `enter_plan_mode` / `exit_plan_mode` tools. The system generates a plan file path (`~/.mini-claude/plans/plan-<sessionId>.md`) as the only writable file.
 
 ### Configuration File Format
 
 ```json
-// ~/.claude/settings.json (user-level, applies globally)
+// .mini-claude/settings.json (project-level)
 {
   "permissions": {
     "allow": [
@@ -595,17 +593,7 @@ In `plan` mode, the model can also dynamically switch via the `enter_plan_mode` 
 }
 ```
 
-```json
-// .claude/settings.json (project-level, committed to repo)
-{
-  "permissions": {
-    "allow": ["run_shell(npm run build)"],
-    "deny": ["run_shell(curl*)"]
-  }
-}
-```
-
-Rules from both files are merged and take effect together. Rule format:
+Rule format:
 - `"read_file"` -- matches all calls to this tool
 - `"run_shell(npm test*)"` -- matches `run_shell` calls where the command starts with `npm test`
 

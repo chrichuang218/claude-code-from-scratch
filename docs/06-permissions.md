@@ -46,7 +46,7 @@ Claude Code 在真实环境执行代码——读写文件、运行 Shell、操�
 
 几个值得了解的设计细节：
 
-**`bypassPermissions`（--yolo）并不是真的绕过一切**。源码检查顺序是：先检查 deny 规则（命中直接拒绝）→ 再检查 bypass-immune 路径（`.git/`、`.claude/` 等仍需确认）→ 最后才跳过普通确认。管理员通过 deny 规则可以对 `--yolo` 施加约束。
+**`bypassPermissions`（--yolo）会直接允许所有工具调用**，包括写入 `.mini-claude/`。它只适合用户明确愿意承担风险的本地场景；需要强制 deny 规则时不要使用该模式。
 
 **Layer 4 为什么不用正则**：Shell 语法复杂，正则面对 `echo hello$(rm -rf /)` 这类命令会看到的是 `echo hello`，实际执行的却是 `rm -rf /`。tree-sitter 真正解析 AST，不理解的结构（命令替换、变量展开、控制流等）一律标记为 `too-complex`，要求用户确认。
 
@@ -60,7 +60,7 @@ Claude Code 在真实环境执行代码——读写文件、运行 Shell、操�
 
 ## 我们的实现
 
-把 7 层简化为 **4 层**：危险命令检测、权限规则系统、统一权限检查、会话级白名单。8 种规则来源简化为 **2 种**（用户级 + 项目级），3 种规则行为简化为 **2 种**（allow + deny）。
+把 7 层简化为 **4 层**：危险命令检测、权限规则系统、统一权限检查、会话级白名单。8 种规则来源简化为项目内 `.mini-claude/settings.json` 单一来源，3 种规则行为简化为 **2 种**（allow + deny）。
 
 ### 1. 危险命令检测
 
@@ -165,7 +165,7 @@ def _parse_rule(rule: str) -> dict:
 
 #### 加载规则（loadPermissionRules）
 
-两个文件的规则**追加**到同一个数组（不是覆盖），所以用户级和项目级规则并存。结果缓存在内存里——一个会话有几十上百次工具调用，每次都读磁盘没必要。
+规则只从项目内 `.mini-claude/settings.json` 读取。结果缓存在内存里——一个会话有几十上百次工具调用，每次都读磁盘没必要。
 
 <!-- tabs:start -->
 #### **TypeScript**
@@ -180,10 +180,9 @@ export function loadPermissionRules(): PermissionRules {
   const allow: ParsedRule[] = [];
   const deny: ParsedRule[] = [];
 
-  const userSettings = loadSettings(join(homedir(), ".claude", "settings.json"));
-  const projectSettings = loadSettings(join(process.cwd(), ".claude", "settings.json"));
+  const projectSettings = loadSettings(join(getMiniClaudeRoot(), "settings.json"));
 
-  for (const settings of [userSettings, projectSettings]) {
+  for (const settings of [projectSettings]) {
     if (!settings?.permissions) continue;
     if (Array.isArray(settings.permissions.allow)) {
       for (const r of settings.permissions.allow) allow.push(parseRule(r));
@@ -211,10 +210,9 @@ def load_permission_rules() -> dict:
     allow: list[dict] = []
     deny: list[dict] = []
 
-    user_settings = _load_settings(Path.home() / ".claude" / "settings.json")
-    project_settings = _load_settings(Path.cwd() / ".claude" / "settings.json")
+    project_settings = _load_settings(get_mini_claude_root() / "settings.json")
 
-    for settings in [user_settings, project_settings]:
+    for settings in [project_settings]:
         if not settings or "permissions" not in settings:
             continue
         perms = settings["permissions"]
@@ -571,12 +569,12 @@ mini-claude --accept-edits "..."   # acceptEdits
 mini-claude --dont-ask "..."       # dontAsk（CI 环境）
 ```
 
-`plan` 模式下模型还可以通过 `enter_plan_mode` / `exit_plan_mode` 工具动态切换，系统会生成一个 plan 文件路径（`~/.claude/plans/plan-<sessionId>.md`）作为唯一可写文件。
+`plan` 模式下模型还可以通过 `enter_plan_mode` / `exit_plan_mode` 工具动态切换，系统会生成一个 plan 文件路径（`~/.mini-claude/plans/plan-<sessionId>.md`）作为唯一可写文件。
 
 ### 配置文件格式
 
 ```json
-// ~/.claude/settings.json（用户级，全局生效）
+// .mini-claude/settings.json（项目级）
 {
   "permissions": {
     "allow": [
@@ -595,17 +593,7 @@ mini-claude --dont-ask "..."       # dontAsk（CI 环境）
 }
 ```
 
-```json
-// .claude/settings.json（项目级，提交到仓库）
-{
-  "permissions": {
-    "allow": ["run_shell(npm run build)"],
-    "deny": ["run_shell(curl*)"]
-  }
-}
-```
-
-两个文件的规则合并后一起生效。规则格式：
+规则格式：
 - `"read_file"` — 匹配该工具的所有调用
 - `"run_shell(npm test*)"` — 匹配 `run_shell` 中命令以 `npm test` 开头的调用
 

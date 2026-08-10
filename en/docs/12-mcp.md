@@ -6,7 +6,7 @@ Enable the Agent to dynamically load external tools -- connect to databases, Sla
 
 ```mermaid
 graph TB
-    Config["settings.json / .mcp.json"] --> Manager[McpManager]
+    Config[".mini-claude/settings.json"] --> Manager[McpManager]
     Manager -->|spawn + stdio| S1[MCP Server A]
     Manager -->|spawn + stdio| S2[MCP Server B]
     S1 -->|JSON-RPC| Tools1["mcp__A__tool1<br/>mcp__A__tool2"]
@@ -27,7 +27,7 @@ Core idea: **spawn child process -> JSON-RPC handshake -> discover tools -> regi
 
 MCP (Model Context Protocol) is an open protocol released by Anthropic for connecting AI assistants to external tools. Key aspects of Claude Code's MCP implementation:
 
-**Configuration discovery**: Reads server configuration from three locations -- `settings.json` (user-level and project-level) and `.mcp.json` (project root), with later reads overriding earlier ones. Enterprise deployments also support MDM policy distribution.
+**Configuration discovery**: Claude Code supports user, project, and enterprise sources; mini-claude reads only the project's `.mini-claude/settings.json`.
 
 **Transport protocols**: Supports two transport methods -- stdio (child process communication) and SSE (HTTP long-polling). stdio is the mainstream choice; SSE is used for remote services.
 
@@ -44,7 +44,7 @@ MCP (Model Context Protocol) is an open protocol released by Anthropic for conne
 Users only need to declare MCP servers in a configuration file, and the Agent connects automatically on startup:
 
 ```json
-// ~/.claude/settings.json (user-level) or .claude/settings.json (project-level)
+// .mini-claude/settings.json in the project root
 {
   "mcpServers": {
     "filesystem": {
@@ -63,7 +63,7 @@ Users only need to declare MCP servers in a configuration file, and the Agent co
 }
 ```
 
-You can also use `.mcp.json` in the project root, with the same format. Servers from all three configuration sources are merged and connected together; same-name servers are overridden by later reads.
+MCP, permissions, and API credentials share this project file. `.mini-claude/settings.json` is ignored by Git and must not be committed.
 
 ## Our Implementation
 
@@ -74,7 +74,7 @@ A complete MCP client in **~266 lines** of `mcp.ts`, with zero SDK dependencies.
 | `@anthropic-ai/sdk` MCP client | Raw JSON-RPC (~100 lines) | No SDK dependency; readers can see protocol details |
 | stdio + SSE transports | stdio only | stdio covers 95% of scenarios |
 | Dynamic tool refresh | One-time discovery | Tutorial scenarios don't need hot reloading |
-| Enterprise policy + 3 config sources | settings.json + .mcp.json | Removed enterprise-level config |
+| Enterprise policy + multiple sources | `.mini-claude/settings.json` only | Isolated from real Claude configuration |
 | Retry + fallback | Silently skip failed servers | Simplified error handling |
 
 ## Key Code
@@ -214,17 +214,8 @@ export class McpManager {
   private loadConfigs(): Record<string, McpServerConfig> {
     const merged: Record<string, McpServerConfig> = {};
 
-    // 1. User-level: ~/.claude/settings.json
-    const globalPath = join(homedir(), ".claude", "settings.json");
-    this.mergeConfigFile(globalPath, merged);
-
-    // 2. Project-level: .claude/settings.json
-    const projectPath = join(process.cwd(), ".claude", "settings.json");
+    const projectPath = join(getMiniClaudeRoot(), "settings.json");
     this.mergeConfigFile(projectPath, merged);
-
-    // 3. MCP-specific: .mcp.json
-    const mcpJsonPath = join(process.cwd(), ".mcp.json");
-    this.mergeConfigFile(mcpJsonPath, merged);
 
     return merged;
   }
@@ -233,7 +224,7 @@ export class McpManager {
     if (!existsSync(filePath)) return;
     try {
       const raw = JSON.parse(readFileSync(filePath, "utf-8"));
-      const servers = raw.mcpServers || raw;  // .mcp.json may be a flat server mapping
+      const servers = raw.mcpServers || raw;
       for (const [name, config] of Object.entries(servers)) {
         if (this.isValidConfig(config)) {
           target[name] = config as McpServerConfig;
@@ -245,7 +236,7 @@ export class McpManager {
   }
 ```
 
-Three configuration sources are read and merged sequentially; same-name servers are overridden by later reads. The `raw.mcpServers || raw` line handles two formats: the nested `mcpServers` structure in `settings.json` and the flat structure in `.mcp.json`.
+`raw.mcpServers || raw` accepts either a nested `mcpServers` object or a direct server mapping.
 
 #### Connection and Discovery
 
@@ -393,7 +384,7 @@ A user might start the Agent just to ask "what does this function mean?" without
 | MCP SDK | `@anthropic-ai/sdk` built-in client | Raw JSON-RPC (no SDK dependency) |
 | Server protocol | stdio + SSE | stdio only |
 | Tool discovery | Dynamic refresh (server can notify of changes) | One-time discovery |
-| Config sources | settings.json + .mcp.json + enterprise policy | settings.json + .mcp.json |
+| Config sources | User/project settings + enterprise policy | `.mini-claude/settings.json` only |
 | Error handling | Retry + fallback | Silently skip failed servers |
 | Connection timing | Lazy load on first chat | Lazy load on first chat |
 | Sub-agent support | Independent MCP connections | Main Agent only; sub-agents don't connect |

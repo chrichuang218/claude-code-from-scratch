@@ -6,7 +6,7 @@
 
 ```mermaid
 graph TB
-    Config["settings.json / .mcp.json"] --> Manager[McpManager]
+    Config[".mini-claude/settings.json"] --> Manager[McpManager]
     Manager -->|spawn + stdio| S1[MCP Server A]
     Manager -->|spawn + stdio| S2[MCP Server B]
     S1 -->|JSON-RPC| Tools1["mcp__A__tool1<br/>mcp__A__tool2"]
@@ -27,7 +27,7 @@ graph TB
 
 MCP（Model Context Protocol）是 Anthropic 发布的开放协议，用于连接 AI 助手与外部工具。Claude Code 的 MCP 实现有以下要点：
 
-**配置发现**：从 `settings.json`（用户级、项目级）和 `.mcp.json`（项目根目录）三处读取服务器配置，优先级后读覆盖先读。企业级还支持 MDM 策略下发。
+**配置发现**：Claude Code 支持用户级、项目级和企业策略等多个来源；mini-claude 只读取项目内 `.mini-claude/settings.json`。
 
 **传输协议**：支持 stdio（子进程通信）和 SSE（HTTP 长连接）两种传输方式。stdio 是主流，SSE 用于远程服务。
 
@@ -44,7 +44,7 @@ MCP（Model Context Protocol）是 Anthropic 发布的开放协议，用于连�
 用户只需在配置文件中声明 MCP 服务器，Agent 启动时自动连接：
 
 ```json
-// ~/.claude/settings.json（用户级）或 .claude/settings.json（项目级）
+// 项目根目录下的 .mini-claude/settings.json
 {
   "mcpServers": {
     "filesystem": {
@@ -63,7 +63,7 @@ MCP（Model Context Protocol）是 Anthropic 发布的开放协议，用于连�
 }
 ```
 
-也可以使用项目根目录的 `.mcp.json`，格式相同。三处配置的服务器合并后一起连接，同名服务器后读覆盖先读。
+MCP、权限和 API 凭据共享这一个项目配置文件；`.mini-claude/settings.json` 由 Git 忽略，不应提交。
 
 ## 我们的实现
 
@@ -74,7 +74,7 @@ MCP（Model Context Protocol）是 Anthropic 发布的开放协议，用于连�
 | `@anthropic-ai/sdk` MCP 客户端 | 原始 JSON-RPC（~100 行） | 无 SDK 依赖，读者能看到协议细节 |
 | stdio + SSE 两种传输 | 仅 stdio | stdio 覆盖 95% 场景 |
 | 动态工具刷新 | 一次性发现 | 教程场景不需要热更新 |
-| 企业策略 + 3 种配置源 | settings.json + .mcp.json | 去掉企业级配置 |
+| 企业策略 + 多种配置源 | 仅 `.mini-claude/settings.json` | 与正式 Claude 配置隔离 |
 | 重试 + 降级 | 静默跳过失败服务器 | 简化错误处理 |
 
 ## 关键代码
@@ -214,17 +214,8 @@ export class McpManager {
   private loadConfigs(): Record<string, McpServerConfig> {
     const merged: Record<string, McpServerConfig> = {};
 
-    // 1. 用户级：~/.claude/settings.json
-    const globalPath = join(homedir(), ".claude", "settings.json");
-    this.mergeConfigFile(globalPath, merged);
-
-    // 2. 项目级：.claude/settings.json
-    const projectPath = join(process.cwd(), ".claude", "settings.json");
+    const projectPath = join(getMiniClaudeRoot(), "settings.json");
     this.mergeConfigFile(projectPath, merged);
-
-    // 3. MCP 专用：.mcp.json
-    const mcpJsonPath = join(process.cwd(), ".mcp.json");
-    this.mergeConfigFile(mcpJsonPath, merged);
 
     return merged;
   }
@@ -233,7 +224,7 @@ export class McpManager {
     if (!existsSync(filePath)) return;
     try {
       const raw = JSON.parse(readFileSync(filePath, "utf-8"));
-      const servers = raw.mcpServers || raw;  // .mcp.json 可能直接是服务器映射
+      const servers = raw.mcpServers || raw;
       for (const [name, config] of Object.entries(servers)) {
         if (this.isValidConfig(config)) {
           target[name] = config as McpServerConfig;
@@ -245,7 +236,7 @@ export class McpManager {
   }
 ```
 
-三处配置依次读取、合并，同名服务器后读覆盖先读。`raw.mcpServers || raw` 这行兼容两种格式：`settings.json` 的 `mcpServers` 嵌套结构和 `.mcp.json` 的扁平结构。
+`raw.mcpServers || raw` 兼容 `mcpServers` 嵌套结构和直接的服务器映射。
 
 #### 连接与发现
 
@@ -393,7 +384,7 @@ MCP 服务器常用 `npx` 启动，首次运行需要下载 npm 包，通常需�
 | MCP SDK | `@anthropic-ai/sdk` 内置客户端 | 原始 JSON-RPC（无 SDK 依赖） |
 | 服务器协议 | stdio + SSE | 仅 stdio |
 | 工具发现 | 动态刷新（服务器可通知变更） | 一次性发现 |
-| 配置来源 | settings.json + .mcp.json + 企业策略 | settings.json + .mcp.json |
+| 配置来源 | 用户/项目 settings + 企业策略 | 仅 `.mini-claude/settings.json` |
 | 错误处理 | 重试 + 降级 | 静默跳过失败服务器 |
 | 连接时机 | 首次 chat 时懒加载 | 首次 chat 时懒加载 |
 | 子 Agent 支持 | 独立 MCP 连接 | 主 Agent 专属，子 Agent 不连接 |

@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 
 import * as readline from "readline";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { Agent } from "./agent.js";
 import { printWelcome, printUserPrompt, printError, printInfo, printPlanForApproval, printPlanApprovalOptions } from "./ui.js";
 import { loadSession, getLatestSessionId } from "./session.js";
 import { listMemories } from "./memory.js";
 import { discoverSkills, resolveSkillPrompt, getSkillByName, executeSkill } from "./skills.js";
+import { applyProjectSettings, loadProjectSettings } from "./config.js";
 import type { PermissionMode } from "./tools.js";
 
 interface ParsedArgs {
@@ -107,10 +110,14 @@ Examples:
   };
 }
 
-async function runRepl(agent: Agent) {
+export async function runRepl(
+  agent: Agent,
+  input: NodeJS.ReadableStream = process.stdin,
+  output: NodeJS.WritableStream = process.stdout,
+) {
   const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
+    input,
+    output,
   });
 
   // Provide confirmFn that reuses this readline instance, avoiding the
@@ -155,7 +162,7 @@ async function runRepl(agent: Agent) {
 
   // Ctrl+C handling
   let sigintCount = 0;
-  process.on("SIGINT", () => {
+  const onSigint = () => {
     if (agent.isProcessing) {
       agent.abort();
       console.log("\n  (interrupted)");
@@ -165,12 +172,14 @@ async function runRepl(agent: Agent) {
       sigintCount++;
       if (sigintCount >= 2) {
         console.log("\nBye!\n");
-        process.exit(0);
+        rl.close();
+        return;
       }
       console.log("\n  Press Ctrl+C again to exit.");
       printUserPrompt();
     }
-  });
+  };
+  process.on("SIGINT", onSigint);
 
   printWelcome();
 
@@ -187,7 +196,7 @@ async function runRepl(agent: Agent) {
       if (input === "exit" || input === "quit") {
         console.log("\nBye!\n");
         rl.close();
-        process.exit(0);
+        return;
       }
 
       // REPL commands
@@ -231,7 +240,7 @@ async function runRepl(agent: Agent) {
       if (input === "/skills") {
         const skills = discoverSkills();
         if (skills.length === 0) {
-          printInfo("No skills found. Add skills to .claude/skills/<name>/SKILL.md");
+          printInfo("No skills found. Add skills to .mini-claude/skills/{user,project}/<name>/SKILL.md");
         } else {
           printInfo(`${skills.length} skills:`);
           for (const s of skills) {
@@ -288,10 +297,16 @@ async function runRepl(agent: Agent) {
     });
   };
 
+  const closed = new Promise<void>((resolve) => rl.once("close", resolve));
   askQuestion();
+  await closed;
+  process.off("SIGINT", onSigint);
 }
 
 async function main() {
+  const projectSettings = loadProjectSettings();
+  if (projectSettings) applyProjectSettings(projectSettings);
+
   const { permissionMode, model, apiBase, prompt, resume, thinking, maxCost, maxTurns } = parseArgs();
 
   // Resolve API config from env vars (API keys only via env, not CLI)
@@ -354,18 +369,32 @@ async function main() {
     }
   }
 
-  if (prompt) {
-    // One-shot mode
-    try {
-      await agent.chat(prompt);
-    } catch (e: any) {
-      printError(e.message);
-      process.exit(1);
+  try {
+    if (prompt) {
+      // One-shot mode
+      try {
+        await agent.chat(prompt);
+      } catch (e: any) {
+        printError(e.message);
+        process.exitCode = 1;
+      }
+    } else {
+      // Interactive REPL mode
+      await runRepl(agent);
     }
-  } else {
-    // Interactive REPL mode
-    await runRepl(agent);
+  } finally {
+    await agent.close();
   }
 }
 
-main();
+const isMainModule = process.argv[1]
+  ? realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  : false;
+
+if (isMainModule) {
+  main().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    printError(message);
+    process.exitCode = 1;
+  });
+}

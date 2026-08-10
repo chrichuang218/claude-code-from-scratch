@@ -170,10 +170,10 @@ Read package.json, then tell me: how should I write code for this project?
 
 ### 5. @include 指令 + Rules 自动加载
 
-**测试目标**：验证 CLAUDE.md 的 `@path` 包含指令和 `.claude/rules/` 自动加载。
+**测试目标**：验证 CLAUDE.md 的 `@path` 包含指令和 `.mini-claude/rules/` 自动加载。
 
 setup.sh 已经创建了：
-- `CLAUDE.md` 包含 `@./.claude/rules/chinese-greeting.md`
+- `CLAUDE.md` 包含 `@./.mini-claude/rules/chinese-greeting.md`
 - rule 内容：`When the user greets you, respond in Chinese`
 
 ```
@@ -544,7 +544,7 @@ python -m mini_claude --yolo --max-turns 2 "Read these files one by one: package
 
 ## Phase 7: 扩展系统 (Test 19)
 
-### 19. 自定义 Agent（.claude/agents/）
+### 19. 自定义 Agent（.mini-claude/agents/）
 
 **测试目标**：验证用户定义的 agent 类型被正确发现和使用。
 
@@ -563,7 +563,7 @@ Use the agent tool with type "reviewer" to review the file src/frontmatter.ts
 - reviewer 只使用 read_file / list_files / grep_search（受 allowed-tools 限制）
 - 返回代码审查结果
 
-**设计意图**：自定义 agent 通过 `.claude/agents/*.md` 文件定义，frontmatter 指定名称、描述和允许使用的工具。这让用户可以创建专用 agent（代码审查、文档生成、测试编写等），不用改源码。Claude Code 同样支持用户级（`~/.claude/agents/`）和项目级（`.claude/agents/`）两层覆盖。
+**设计意图**：自定义 agent 通过项目内 `.mini-claude/agents/*.md` 文件定义，frontmatter 指定名称、描述和允许使用的工具。这让用户可以创建专用 agent（代码审查、文档生成、测试编写等），不用改源码，也不会读取正式 Claude 的用户目录。
 
 ---
 
@@ -599,4 +599,4 @@ bash test/cleanup.sh
 | 16 | 预算控制 | 会话 CLI | ☐ | ☐ | --max-turns 限制 |
 | 17 | Grep Search | 编辑搜索 | ☐ | ☐ | 正则搜索 + include |
 | 18 | Write File | 编辑搜索 | ☐ | ☐ | 新文件 + 自动建目录 |
-| 19 | 自定义 Agent | 扩展系统 | ☐ | ☐ | .claude/agents/ 定义 |
+| 19 | 自定义 Agent | 扩展系统 | ☐ | ☐ | .mini-claude/agents/ 定义 |

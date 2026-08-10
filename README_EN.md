@@ -165,12 +165,12 @@ mini-claude-py               # Launch directly
 - **Streaming**: Real-time output, Anthropic + OpenAI backends, streaming tool early execution
 - **Parallel Tool Execution**: Read-only tools (read_file, grep_search, etc.) auto-parallelized, 2-3x speedup
 - **4-Tier Context Compression**: Budget trimming → stale snip → microcompact → auto-compact + large result persistence (>30KB to disk)
-- **Permission System**: 5 modes + declarative allow/deny rules in `.claude/settings.json` + 16 dangerous command patterns
+- **Permission System**: 5 modes + declarative allow/deny rules in `.mini-claude/settings.json` + 16 dangerous command patterns
 - **Memory System**: 4 types + semantic recall (sideQuery model selection) + async prefetch
 - **Skills System**: Load reusable prompt templates, supports inline injection and fork sub-agent execution
-- **Multi-Agent**: Sub-Agent fork-return pattern (3 built-in + `.claude/agents/` custom types)
+- **Multi-Agent**: Sub-Agent fork-return pattern (3 built-in + `.mini-claude/agents/` custom types)
 - **MCP Integration**: JSON-RPC over stdio to connect external tool servers, dynamic tool discovery
-- **System Prompt**: @include syntax for recursive imports, .claude/rules/ auto-loading, template variables
+- **System Prompt**: @include syntax for recursive imports, .mini-claude/rules/ auto-loading, template variables
 - **Extended Thinking**: Anthropic extended thinking support (`--thinking`), adaptive/enabled/disabled modes
 - **Budget Control**: `--max-cost` USD limit + `--max-turns` turn limit, auto-stop on exceed
 - **Session Persistence**: Auto-save conversations, `--resume` to restore

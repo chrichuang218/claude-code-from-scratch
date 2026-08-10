@@ -167,7 +167,7 @@ FileEditTool has 14 validation steps before execution (ordered by I/O cost: chec
 
 **External modification detection**: Uses mtime to detect whether the file was modified externally after being read (e.g., the user edited the same file in their IDE), solving a real race condition.
 
-**Config file protection**: For files like `.claude/settings.json`, validation simulates the edit and runs JSON Schema validation afterward, preventing seemingly reasonable edits from corrupting configuration format.
+**Config file protection**: For files like `.mini-claude/settings.json`, validation simulates the edit and runs JSON Schema validation afterward, preventing seemingly reasonable edits from corrupting configuration format.
 
 ### Why Search-and-Replace
 

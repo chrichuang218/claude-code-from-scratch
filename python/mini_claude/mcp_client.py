@@ -2,7 +2,7 @@
 MCP Client — connects to stdio-based MCP servers, discovers and forwards tool calls.
 Uses raw JSON-RPC over stdio (no SDK dependency for simplicity).
 
-Config is read from .claude/settings.json and ~/.claude/settings.json:
+Config is read from .mini-claude/settings.json:
   { "mcpServers": { "name": { "command": "...", "args": [...], "env": {...} } } }
 
 Each MCP tool is exposed with a "mcp__serverName__toolName" prefix to avoid conflicts.
@@ -16,6 +16,8 @@ import os
 import subprocess
 from pathlib import Path
 from typing import Any
+
+from .paths import get_mini_claude_root
 
 
 # ─── Single MCP connection (one per server) ──────────────────
@@ -123,17 +125,27 @@ class McpConnection:
             )
         return json.dumps(result)
 
-    def close(self) -> None:
-        """Kill the server process."""
-        if self._reader_task:
-            self._reader_task.cancel()
-            self._reader_task = None
-        if self._process:
+    async def close(self) -> None:
+        """Stop the server process and wait for its transports to close."""
+        reader_task = self._reader_task
+        self._reader_task = None
+        if reader_task:
+            reader_task.cancel()
+
+        process = self._process
+        self._process = None
+        if process:
             try:
-                self._process.kill()
+                process.kill()
             except ProcessLookupError:
                 pass
-            self._process = None
+            await process.wait()
+
+        if reader_task:
+            try:
+                await reader_task
+            except asyncio.CancelledError:
+                pass
         # Reject pending requests
         for fut in self._pending.values():
             if not fut.done():
@@ -181,7 +193,7 @@ class McpManager:
                 print(f"[mcp] Connected to '{name}' — {len(server_tools)} tools", flush=True)
             except Exception as e:
                 print(f"[mcp] Failed to connect to '{name}': {e}", flush=True)
-                conn.close()
+                await conn.close()
 
     def get_tool_definitions(self) -> list[dict]:
         """Return tool definitions in Anthropic API format with mcp__ prefix."""
@@ -213,7 +225,7 @@ class McpManager:
     async def disconnect_all(self) -> None:
         """Disconnect all servers."""
         for conn in self._connections.values():
-            conn.close()
+            await conn.close()
         self._connections.clear()
         self._tools.clear()
         self._connected = False
@@ -223,17 +235,8 @@ class McpManager:
     def _load_configs(self) -> dict[str, dict]:
         merged: dict[str, dict] = {}
 
-        # 1. Global: ~/.claude/settings.json
-        global_path = Path.home() / ".claude" / "settings.json"
-        self._merge_config_file(global_path, merged)
-
-        # 2. Project: .claude/settings.json (cwd)
-        project_path = Path.cwd() / ".claude" / "settings.json"
+        project_path = get_mini_claude_root() / "settings.json"
         self._merge_config_file(project_path, merged)
-
-        # 3. Also check .mcp.json (Claude Code convention)
-        mcp_json_path = Path.cwd() / ".mcp.json"
-        self._merge_config_file(mcp_json_path, merged)
 
         return merged
 

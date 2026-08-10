@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import chalk from "chalk";
+import { ProxyAgent } from "undici";
 import { appendSkippedOpenAIToolResults } from "./openai-messages.js";
 import { toolDefinitions, executeTool, checkPermission, CONCURRENCY_SAFE_TOOLS, getActiveToolDefinitions, getDeferredToolNames, type ToolDef, type PermissionMode } from "./tools.js";
 import {
@@ -146,6 +147,7 @@ interface AgentOptions {
 export class Agent {
   private anthropicClient?: Anthropic;
   private openaiClient?: OpenAI;
+  private proxyAgent?: ProxyAgent;
   private useOpenAI: boolean;
   private permissionMode: PermissionMode;
   private thinking: boolean;
@@ -225,6 +227,12 @@ export class Agent {
     this.sessionId = randomUUID().slice(0, 8);
     this.sessionStartTime = new Date().toISOString();
 
+    const proxyURL = process.env.MINI_CLAUDE_PROXY_URL;
+    this.proxyAgent = proxyURL ? new ProxyAgent(proxyURL) : undefined;
+    const fetchOptions = this.proxyAgent
+      ? { dispatcher: this.proxyAgent }
+      : undefined;
+
     // Build system prompt (with plan mode injection if needed)
     this.baseSystemPrompt = options.customSystemPrompt || buildSystemPrompt();
     if (this.permissionMode === "plan") {
@@ -238,14 +246,21 @@ export class Agent {
       this.openaiClient = new OpenAI({
         baseURL: options.apiBase,
         apiKey: options.apiKey,
+        fetchOptions,
       });
       this.openaiMessages.push({ role: "system", content: this.systemPrompt });
     } else {
       this.anthropicClient = new Anthropic({
         apiKey: options.apiKey,
         ...(options.anthropicBaseURL ? { baseURL: options.anthropicBaseURL } : {}),
+        fetchOptions,
       });
     }
+  }
+
+  async close(): Promise<void> {
+    await this.mcpManager.disconnectAll();
+    await this.proxyAgent?.close();
   }
 
   private resolveThinkingMode(): "adaptive" | "enabled" | "disabled" {
@@ -363,6 +378,7 @@ export class Agent {
         await this.chatAnthropic(userMessage);
       }
     } finally {
+      if (!this.isSubAgent) stopSpinner();
       this.abortController = null;
     }
     if (!this.isSubAgent) {
@@ -696,7 +712,7 @@ export class Agent {
       for (let bi = 0; bi < msg.content.length; bi++) {
         const block = msg.content[bi] as any;
         if (block.type === "tool_result" && typeof block.content === "string" &&
-            block.content !== SNIP_PLACEHOLDER && block.content !== "[Old result cleared]") {
+          block.content !== SNIP_PLACEHOLDER && block.content !== "[Old result cleared]") {
           allResults.push({ msgIdx: mi, blockIdx: bi });
         }
       }
@@ -716,7 +732,7 @@ export class Agent {
     for (let i = 0; i < this.openaiMessages.length; i++) {
       const msg = this.openaiMessages[i] as any;
       if (msg.role === "tool" && typeof msg.content === "string" &&
-          msg.content !== SNIP_PLACEHOLDER && msg.content !== "[Old result cleared]") {
+        msg.content !== SNIP_PLACEHOLDER && msg.content !== "[Old result cleared]") {
         toolMsgs.push(i);
       }
     }
@@ -808,6 +824,8 @@ export class Agent {
       } catch (e: any) {
         printSubAgentEnd("skill-fork", input.skill_name);
         return `Skill fork error: ${e.message}`;
+      } finally {
+        await subAgent.close();
       }
     }
 
@@ -969,6 +987,8 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
     } catch (e: any) {
       printSubAgentEnd(type, description);
       return `Sub-agent error: ${e.message}`;
+    } finally {
+      await subAgent.close();
     }
   }
 
@@ -1211,7 +1231,7 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
           const tb = toolBlocksByIndex.get(event.index);
           if (tb && onToolBlockComplete) {
             let parsedInput: Record<string, any> = {};
-            try { parsedInput = JSON.parse(tb.inputJson || "{}"); } catch {}
+            try { parsedInput = JSON.parse(tb.inputJson || "{}"); } catch { }
             onToolBlockComplete({ type: "tool_use", id: tb.id, name: tb.name, input: parsedInput });
             toolBlocksByIndex.delete(event.index);
           }
@@ -1486,12 +1506,12 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
       // Reconstruct ChatCompletion from streamed chunks
       const assembledToolCalls = toolCalls.size > 0
         ? Array.from(toolCalls.entries())
-            .sort(([a], [b]) => a - b)
-            .map(([idx, tc]) => ({
-              id: tc.id,
-              type: "function" as const,
-              function: { name: tc.name, arguments: tc.arguments },
-            }))
+          .sort(([a], [b]) => a - b)
+          .map(([idx, tc]) => ({
+            id: tc.id,
+            type: "function" as const,
+            function: { name: tc.name, arguments: tc.arguments },
+          }))
         : undefined;
 
       return {

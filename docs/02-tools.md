@@ -167,7 +167,7 @@ FileEditTool 执行前有 14 步验证（按 I/O 成本排序：先检查内存�
 
 **外部修改检测**：通过 mtime 检测文件在读取后是否被外部修改（比如用户在 IDE 中编辑了同一个文件），解决真实竞争条件。
 
-**配置文件保护**：对 `.claude/settings.json` 等，验证会模拟执行编辑后做 JSON Schema 校验，防止看似合理的编辑损坏配置格式。
+**配置文件保护**：对 `.mini-claude/settings.json` 等，验证会模拟执行编辑后做 JSON Schema 校验，防止看似合理的编辑损坏配置格式。
 
 ### 为什么用 search-and-replace
 

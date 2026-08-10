@@ -7,7 +7,7 @@
 ```mermaid
 graph TB
     subgraph 技能系统
-        Discover[扫描 .claude/skills/] --> Parse[解析 SKILL.md<br/>frontmatter + 模板]
+        Discover[扫描 .mini-claude/skills/{user,project}/] --> Parse[解析 SKILL.md<br/>frontmatter + 模板]
         Parse --> Inject[注入 system prompt<br/>skills变量]
         Parse --> Invoke{调用方式}
         Invoke -->|用户 /name| REPL[CLI 直接执行]
@@ -68,8 +68,8 @@ Project skill directory: ${CLAUDE_SKILL_DIR}
 
 ```mermaid
 flowchart LR
-    U["~/.claude/skills/*"] -->|低优先级| Map["Map<name, Skill>"]
-    P[".claude/skills/*"] -->|高优先级覆盖| Map
+    U[".mini-claude/skills/user/*"] -->|低优先级| Map["Map<name, Skill>"]
+    P[".mini-claude/skills/project/*"] -->|高优先级覆盖| Map
     Map --> Cache["cachedSkills[]"]
 ```
 
@@ -85,8 +85,9 @@ export function discoverSkills(): SkillDefinition[] {
 
   const skills = new Map<string, SkillDefinition>();
 
-  loadSkillsFromDir(join(homedir(), ".claude", "skills"), "user", skills);
-  loadSkillsFromDir(join(process.cwd(), ".claude", "skills"), "project", skills);
+  const skillsDir = join(getMiniClaudeRoot(), "skills");
+  loadSkillsFromDir(join(skillsDir, "user"), "user", skills);
+  loadSkillsFromDir(join(skillsDir, "project"), "project", skills);
 
   cachedSkills = Array.from(skills.values());
   return cachedSkills;
@@ -106,8 +107,9 @@ def discover_skills() -> list[SkillDefinition]:
 
     skills: dict[str, SkillDefinition] = {}
 
-    _load_skills_from_dir(Path.home() / ".claude" / "skills", "user", skills)
-    _load_skills_from_dir(Path.cwd() / ".claude" / "skills", "project", skills)
+    skills_dir = get_mini_claude_root() / "skills"
+    _load_skills_from_dir(skills_dir / "user", "user", skills)
+    _load_skills_from_dir(skills_dir / "project", "project", skills)
 
     _cached_skills = list(skills.values())
     return _cached_skills

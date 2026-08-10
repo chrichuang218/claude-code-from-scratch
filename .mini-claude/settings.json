@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "test": {
+      "command": "node",
+      "args": [
+        "test/mcp-server.cjs"
+      ]
+    }
+  },
+  "provider": "anthropic",
+  "apiKey": "YOUR_API_KEY",
+  "baseURL": "https://open.bigmodel.cn/api/anthropic",
+  "model": "glm-5.2",
+  "proxyURL": "YOUR_PROXY_URL"
+}

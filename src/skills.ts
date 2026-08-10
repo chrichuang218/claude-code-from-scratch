@@ -1,10 +1,10 @@
-// Skills system — discover, parse, and execute .claude/skills/*/SKILL.md
+// Skills system — discover, parse, and execute .mini-claude/skills/{user,project}/*/SKILL.md
 // Mirrors Claude Code's skill architecture: frontmatter metadata + prompt templates.
 
 import { readFileSync, existsSync, readdirSync, statSync } from "fs";
 import { join, basename } from "path";
-import { homedir } from "os";
 import { parseFrontmatter } from "./frontmatter.js";
+import { getMiniClaudeRoot } from "./paths.js";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -29,12 +29,14 @@ export function discoverSkills(): SkillDefinition[] {
 
   const skills = new Map<string, SkillDefinition>();
 
-  // User-level skills (lower priority)
-  const userDir = join(homedir(), ".claude", "skills");
+  const skillsDir = join(getMiniClaudeRoot(), "skills");
+  const userDir = join(skillsDir, "user");
+  const projectDir = join(skillsDir, "project");
+
+  // Simulated user-level skills (lower priority)
   loadSkillsFromDir(userDir, "user", skills);
 
   // Project-level skills (higher priority, overwrites user-level)
-  const projectDir = join(process.cwd(), ".claude", "skills");
   loadSkillsFromDir(projectDir, "project", skills);
 
   cachedSkills = Array.from(skills.values());
@@ -76,14 +78,16 @@ function parseSkillFile(
 
     const name = meta.name || basename(skillDir) || "unknown";
     const userInvocable = meta["user-invocable"] !== "false";
-    const context = meta.context === "fork" ? "fork" as const : "inline" as const;
+    const context = meta.context === "fork" ? "fork" : "inline";
 
     // Parse allowed-tools (comma or JSON array format)
     let allowedTools: string[] | undefined;
     if (meta["allowed-tools"]) {
       const raw = meta["allowed-tools"];
       if (raw.startsWith("[")) {
-        try { allowedTools = JSON.parse(raw); } catch {
+        try {
+          allowedTools = JSON.parse(raw);
+        } catch {
           allowedTools = raw.replace(/[\[\]]/g, "").split(",").map((s) => s.trim());
         }
       } else {

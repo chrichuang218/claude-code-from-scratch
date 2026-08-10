@@ -5,4 +5,4 @@ __pycache__/
 .venv/
 python/.venv/
 python/*.egg-info/
-.claude/settings.json
+.mini-claude/settings.json

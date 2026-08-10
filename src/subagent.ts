@@ -1,13 +1,13 @@
 // Sub-agent system — fork-return pattern with built-in + custom agent types.
 // Mirrors Claude Code's AgentTool: explore (read-only), plan (structured), general (full tools),
-// plus user-defined agents via .claude/agents/*.md.
+// plus user-defined agents via .mini-claude/agents/*.md.
 
 import { existsSync, readdirSync, readFileSync } from "fs";
 import { join } from "path";
-import { homedir } from "os";
 import type { ToolDef } from "./tools.js";
 import { toolDefinitions } from "./tools.js";
 import { parseFrontmatter } from "./frontmatter.js";
+import { getMiniClaudeRoot } from "./paths.js";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -104,10 +104,7 @@ function discoverCustomAgents(): Map<string, CustomAgentDef> {
 
   const agents = new Map<string, CustomAgentDef>();
 
-  // User-level (lower priority)
-  loadAgentsFromDir(join(homedir(), ".claude", "agents"), agents);
-  // Project-level (higher priority, overwrites)
-  loadAgentsFromDir(join(process.cwd(), ".claude", "agents"), agents);
+  loadAgentsFromDir(join(getMiniClaudeRoot(), "agents"), agents);
 
   cachedCustomAgents = agents;
   return agents;

@@ -15,17 +15,18 @@ pip install -e .
 export ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-# 或使用项目级 .claude/settings.json（优先于环境变量）
+# 或使用项目级 .mini-claude/settings.json（优先于环境变量）
 ```json
 {
-  "api": {
-    "provider": "openai",
-    "apiKey": "sk-xxx",
-    "baseUrl": "https://api.openai.com/v1",
-    "model": "gpt-4o"
-  }
+  "provider": "openai",
+  "apiKey": "sk-xxx",
+  "baseURL": "https://api.openai.com/v1",
+  "model": "gpt-4o",
+  "proxyURL": "http://proxy.example.com:8080"
 }
 ```
+
+mini-claude 的项目配置统一放在 `.mini-claude/`：`settings.json` 保存 API、代理、权限和 MCP，并由 Git 忽略；`rules/` 保存规则，`agents/` 保存自定义 Agent。Skills 从 `skills/user` 和 `skills/project` 读取；先加载 user，project 中的同名 Skill 会覆盖 user。
 
 ```bash
 # 运行

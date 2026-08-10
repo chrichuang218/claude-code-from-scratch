@@ -189,12 +189,12 @@ mini-claude-py               # 直接启动
 - **流式输出**：逐字实时显示，Anthropic + OpenAI 双后端，streaming 工具早期执行
 - **并行工具执行**：只读工具（read_file、grep_search 等）自动并发，2-3x 加速
 - **4 层上下文压缩**：budget 截断 → stale snip → microcompact → auto-compact + 大结果持久化（>30KB 写磁盘）
-- **权限系统**：5 种模式 + `.claude/settings.json` 声明式 allow/deny 规则 + 16 个危险命令正则
+- **权限系统**：5 种模式 + `.mini-claude/settings.json` 声明式 allow/deny 规则 + 16 个危险命令正则
 - **记忆系统**：4 类型记忆 + 语义召回（sideQuery 调模型选择相关记忆）+ 异步预取
-- **技能系统**：`.claude/skills/` 目录加载，支持 inline 注入和 fork 子 Agent 两种执行模式
-- **多 Agent**：Sub-Agent fork-return 模式（3 内置类型 + `.claude/agents/` 自定义类型）
+- **技能系统**：按 user → project 顺序加载 `.mini-claude/skills/{user,project}/`，项目级同名 skill 覆盖用户级，支持 inline 注入和 fork 子 Agent 两种执行模式
+- **多 Agent**：Sub-Agent fork-return 模式（3 内置类型 + `.mini-claude/agents/` 自定义类型）
 - **MCP 集成**：JSON-RPC over stdio 连接外部工具服务器，动态工具发现与调用转发
-- **System Prompt**：@include 语法递归引入、.claude/rules/ 自动加载、模板变量替换
+- **System Prompt**：@include 语法递归引入、.mini-claude/rules/ 自动加载、模板变量替换
 - **Extended Thinking**：支持 Anthropic 扩展思考（`--thinking`），adaptive/enabled/disabled 三模式
 - **预算控制**：`--max-cost` 费用限制 + `--max-turns` 轮次限制，超限自动停止
 - **会话持久化**：自动保存对话，`--resume` 恢复上次会话

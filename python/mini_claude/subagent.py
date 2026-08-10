@@ -1,12 +1,13 @@
 """Sub-agent system — fork-return pattern with built-in + custom agent types.
 Mirrors Claude Code's AgentTool: explore (read-only), plan (structured), general (full tools),
-plus user-defined agents via .claude/agents/*.md."""
+plus user-defined agents via .mini-claude/agents/*.md."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from .frontmatter import parse_frontmatter
+from .paths import get_mini_claude_root
 from .tools import tool_definitions, ToolDef
 
 # ─── Read-only tools (for explore and plan agents) ──────────
@@ -84,10 +85,7 @@ def _discover_custom_agents() -> dict[str, dict]:
         return _cached_custom_agents
 
     agents: dict[str, dict] = {}
-    # User-level (lower priority)
-    _load_agents_from_dir(Path.home() / ".claude" / "agents", agents)
-    # Project-level (higher priority, overwrites)
-    _load_agents_from_dir(Path.cwd() / ".claude" / "agents", agents)
+    _load_agents_from_dir(get_mini_claude_root() / "agents", agents)
 
     _cached_custom_agents = agents
     return agents

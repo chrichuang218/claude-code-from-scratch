@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import os
 import select
 import signal
 import sys
-from pathlib import Path
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -18,6 +16,7 @@ except AttributeError:
     pass
 
 from .agent import Agent
+from .config import apply_project_settings, load_project_settings
 from .ui import print_welcome, print_user_prompt, print_error, print_info, print_plan_for_approval, print_plan_approval_options
 from .session import load_session, get_latest_session_id
 from .memory import list_memories
@@ -60,29 +59,6 @@ def _resolve_permission_mode(args: argparse.Namespace) -> str:
     if args.dont_ask:
         return "dontAsk"
     return "default"
-
-
-def _load_project_api_settings() -> dict:
-    project_root = None
-    for path in [Path.cwd(), *Path.cwd().parents]:
-        if (path / ".git").exists():
-            project_root = path
-            break
-
-    settings_path = (project_root or Path.cwd()) / ".claude" / "settings.json"
-
-    if not settings_path.exists():
-        return {}
-
-    try:
-        settings = json.loads(settings_path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as e:
-        raise ValueError(f"Invalid JSON in {settings_path}: {e}") from e
-
-    api_settings = settings.get("api", {})
-    if not isinstance(api_settings, dict):
-        raise ValueError(f"{settings_path}: api must be an object")
-    return api_settings
 
 
 def _stdin_has_buffered_input() -> bool:
@@ -225,7 +201,7 @@ async def run_repl(agent: Agent) -> None:
         if inp == "/skills":
             skills = discover_skills()
             if not skills:
-                print_info("No skills found. Add skills to .claude/skills/<name>/SKILL.md")
+                print_info("No skills found. Add skills to .mini-claude/skills/{user,project}/<name>/SKILL.md")
             else:
                 print_info(f"{len(skills)} skills:")
                 for s in skills:
@@ -260,6 +236,16 @@ async def run_repl(agent: Agent) -> None:
         except Exception as e:
             if "abort" not in str(e).lower():
                 print_error(str(e))
+
+
+async def _run_agent(agent: Agent, prompt: str | None) -> None:
+    try:
+        if prompt:
+            await agent.chat(prompt)
+        else:
+            await run_repl(agent)
+    finally:
+        await agent.close()
 
 
 def main() -> None:
@@ -303,48 +289,36 @@ Examples:
         sys.exit(0)
 
     try:
-        api_settings = _load_project_api_settings()
+        project_settings = load_project_settings()
+        if project_settings:
+            apply_project_settings(project_settings)
     except ValueError as e:
         print_error(str(e))
         sys.exit(1)
 
-    settings_provider = str(api_settings.get("provider", "")).lower()
-    settings_api_key = api_settings.get("apiKey") or api_settings.get("api_key")
-    settings_base_url = api_settings.get("baseUrl") or api_settings.get("base_url")
-    settings_model = api_settings.get("model")
-
     permission_mode = _resolve_permission_mode(args)
-    model = args.model or settings_model or os.environ.get("MINI_CLAUDE_MODEL", "claude-opus-4-6")
-    api_base = args.api_base or settings_base_url
+    model = args.model or os.environ.get("MINI_CLAUDE_MODEL", "claude-opus-4-6")
 
     # Resolve API config
-    resolved_api_base = api_base
-    resolved_api_key: str | None = settings_api_key
-    resolved_use_openai = settings_provider == "openai" or bool(args.api_base)
+    resolved_api_base: str | None = None
+    resolved_api_key: str | None = None
+    resolved_use_openai = False
 
-    if settings_provider == "anthropic":
-        resolved_use_openai = False
-    elif settings_provider and settings_provider != "openai":
-        print_error(".claude/settings.json api.provider must be 'anthropic' or 'openai'.")
-        sys.exit(1)
-
-    if resolved_api_key:
-        pass
+    if args.api_base:
+        resolved_api_base = args.api_base
+        resolved_api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
+        resolved_use_openai = True
     elif os.environ.get("OPENAI_API_KEY") and os.environ.get("OPENAI_BASE_URL"):
         resolved_api_key = os.environ["OPENAI_API_KEY"]
-        resolved_api_base = resolved_api_base or os.environ.get("OPENAI_BASE_URL")
+        resolved_api_base = os.environ["OPENAI_BASE_URL"]
         resolved_use_openai = True
     elif os.environ.get("ANTHROPIC_API_KEY"):
         resolved_api_key = os.environ["ANTHROPIC_API_KEY"]
-        resolved_api_base = resolved_api_base or os.environ.get("ANTHROPIC_BASE_URL")
+        resolved_api_base = os.environ.get("ANTHROPIC_BASE_URL")
         resolved_use_openai = False
     elif os.environ.get("OPENAI_API_KEY"):
         resolved_api_key = os.environ["OPENAI_API_KEY"]
-        resolved_api_base = resolved_api_base or os.environ.get("OPENAI_BASE_URL")
-        resolved_use_openai = True
-
-    if not resolved_api_key and api_base:
-        resolved_api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
+        resolved_api_base = os.environ.get("OPENAI_BASE_URL")
         resolved_use_openai = True
 
     if not resolved_api_key:
@@ -364,6 +338,7 @@ Examples:
         api_base=resolved_api_base if resolved_use_openai else None,
         anthropic_base_url=resolved_api_base if not resolved_use_openai else None,
         api_key=resolved_api_key,
+        proxy_url=os.environ.get("MINI_CLAUDE_PROXY_URL"),
     )
 
     # Resume session
@@ -383,16 +358,11 @@ Examples:
 
     prompt = " ".join(args.prompt) if args.prompt else None
 
-    if prompt:
-        # One-shot mode
-        try:
-            asyncio.run(agent.chat(prompt))
-        except Exception as e:
-            print_error(str(e))
-            sys.exit(1)
-    else:
-        # Interactive REPL
-        asyncio.run(run_repl(agent))
+    try:
+        asyncio.run(_run_agent(agent, prompt))
+    except Exception as e:
+        print_error(str(e))
+        sys.exit(1)
 
 
 if __name__ == "__main__":

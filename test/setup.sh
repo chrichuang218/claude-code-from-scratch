@@ -6,31 +6,32 @@ set -e
 
 echo "=== Mini Claude 测试环境配置 ==="
 
-# 1. 创建 .mcp.json（MCP 服务器配置）
-cat > .mcp.json << 'EOF'
-{
-  "mcpServers": {
-    "test": {
-      "command": "node",
-      "args": ["test/mcp-server.cjs"]
-    }
-  }
-}
+# 1. 合并测试 MCP 配置，保留已有 API/代理/权限字段
+mkdir -p .mini-claude
+node << 'EOF'
+const fs = require("fs");
+const path = ".mini-claude/settings.json";
+const settings = fs.existsSync(path) ? JSON.parse(fs.readFileSync(path, "utf8")) : {};
+settings.mcpServers = {
+  test: { command: "node", args: ["test/mcp-server.cjs"] }
+};
+fs.writeFileSync(path, JSON.stringify(settings, null, 2) + "\n");
 EOF
-echo "✓ 创建 .mcp.json (MCP 测试服务器)"
+echo "✓ 合并 .mini-claude/settings.json (MCP 测试服务器)"
 
-# 2. 复制 skill 到 .claude/skills/
-mkdir -p .claude/skills
-cp -r test/skills/* .claude/skills/
+# 2. 复制 skill 到 .mini-claude/skills/{user,project}/
+mkdir -p .mini-claude/skills/user .mini-claude/skills/project
+cp -r test/skills/greet .mini-claude/skills/user/
+cp -r test/skills/commit .mini-claude/skills/project/
 echo "✓ 安装测试 skills (greet, commit)"
 
 # 3. 创建测试用的 CLAUDE.md（含 @include）
-mkdir -p .claude/rules
-echo "When the user greets you, respond in Chinese (中文)." > .claude/rules/chinese-greeting.md
+mkdir -p .mini-claude/rules
+echo "When the user greets you, respond in Chinese (中文)." > .mini-claude/rules/chinese-greeting.md
 cat > CLAUDE.md << 'EOF'
 # Test Project Rules
 
-@./.claude/rules/chinese-greeting.md
+@./.mini-claude/rules/chinese-greeting.md
 
 This is a test project for mini-claude feature validation.
 EOF
@@ -51,8 +52,8 @@ EOF
 echo "✓ 创建 test/quote-test.js (引号规范化测试)"
 
 # 6. 创建自定义 agent 定义（Test 19: 自定义 Agent）
-mkdir -p .claude/agents
-cat > .claude/agents/reviewer.md << 'EOF'
+mkdir -p .mini-claude/agents
+cat > .mini-claude/agents/reviewer.md << 'EOF'
 ---
 name: reviewer
 description: Code review specialist — analyzes code quality and suggests improvements
@@ -67,7 +68,7 @@ You are a code review specialist. Analyze the given code for:
 Be concise. Only report actual issues, not stylistic preferences.
 Return a structured review with severity levels: [critical], [warning], [info].
 EOF
-echo "✓ 创建 .claude/agents/reviewer.md (自定义 agent 测试)"
+echo "✓ 创建 .mini-claude/agents/reviewer.md (自定义 agent 测试)"
 
 # 7. 检查 .env
 if [ -f .env ]; then

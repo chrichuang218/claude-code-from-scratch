@@ -178,7 +178,7 @@ export function loadClaudeMd(): string {
     if (parent === dir) break;
     dir = parent;
   }
-  const rules = loadRulesDir(process.cwd());  // .claude/rules/*.md
+  const rules = loadRulesDir(process.cwd());  // .mini-claude/rules/*.md
   const claudeMd = parts.length > 0
     ? "\n\n# Project Instructions (CLAUDE.md)\n" + parts.join("\n\n---\n\n")
     : "";
@@ -243,7 +243,7 @@ def load_claude_md() -> str:
         if parent == d:
             break
         d = parent
-    rules = load_rules_dir(str(Path.cwd()))  # .claude/rules/*.md
+    rules = load_rules_dir(str(Path.cwd()))  # .mini-claude/rules/*.md
     claude_md = "\n\n# Project Instructions (CLAUDE.md)\n" + "\n\n---\n\n".join(parts) if parts else ""
     return claude_md + rules
 
@@ -293,7 +293,7 @@ def build_system_prompt() -> str:
 | Claude Code | mini-claude | Reason |
 |------------|-------------|--------|
 | Static/Dynamic cache boundary | Not implemented | Tutorial project doesn't need API cost optimization |
-| CLAUDE.md 5-layer discovery + .claude subdirectory | Traverse upward from CWD + .claude/rules/ | Covers common scenarios |
+| CLAUDE.md 5-layer discovery + .claude subdirectory | Traverse upward from CWD + .mini-claude/rules/ | Covers common scenarios |
 | @include directive | Supports @./path, @~/path, @/path | Full implementation |
 | Anti-pattern inoculation (3 rules) | Fully preserved | Huge impact on output quality |
 | Blast radius framework | Fully preserved | Security cannot be simplified |
@@ -302,7 +302,7 @@ def build_system_prompt() -> str:
 
 ### @include Syntax and Rules Auto-Loading
 
-CLAUDE.md files support `@` syntax to reference external files, enabling modular project configuration. Additionally, rule files in the `.claude/rules/*.md` directory are auto-loaded.
+CLAUDE.md files support `@` syntax to reference external files, enabling modular project configuration. Additionally, rule files in the `.mini-claude/rules/*.md` directory are auto-loaded.
 
 <!-- tabs:start -->
 #### **TypeScript**
@@ -353,7 +353,7 @@ Safeguards:
 - **MAX_INCLUDE_DEPTH = 5** prevents excessive nesting
 - Missing files leave an HTML comment marker rather than erroring out
 
-`.claude/rules/*.md` auto-loading:
+`.mini-claude/rules/*.md` auto-loading:
 
 <!-- tabs:start -->
 #### **TypeScript**
@@ -361,7 +361,7 @@ Safeguards:
 // prompt.ts -- Rules directory loading
 
 function loadRulesDir(dir: string): string {
-  const rulesDir = join(dir, ".claude", "rules");
+  const rulesDir = join(getMiniClaudeRoot(dir), "rules");
   if (!existsSync(rulesDir)) return "";
   const files = readdirSync(rulesDir).filter(f => f.endsWith(".md")).sort();
   const parts: string[] = [];
@@ -379,13 +379,13 @@ Usage example:
 
 ```markdown
 # CLAUDE.md
-@./.claude/rules/chinese-greeting.md
+@./.mini-claude/rules/chinese-greeting.md
 @./docs/coding-style.md
 
 This project uses TypeScript with strict mode.
 ```
 
-After loading, references are replaced with file contents. This lets teams put shared rules in the `.claude/rules/` directory, and CLAUDE.md only needs a one-line reference.
+After loading, references are replaced with file contents. This lets teams put shared rules in the `.mini-claude/rules/` directory, and CLAUDE.md only needs a one-line reference.
 
 loadClaudeMd integrates all three: upward CLAUDE.md traversal + @include resolution + rules directory:
 

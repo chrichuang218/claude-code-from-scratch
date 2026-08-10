@@ -45,7 +45,7 @@ Claude Code 的多 Agent 体系在 `src/tools/AgentTool/` 中实现，支持三�
 - **Explore**：用 Haiku 模型（更便宜），只读工具集，专门用于代码搜索
 - **Plan**：只读 + 结构化输出，设计实现方案
 - **General**：完整工具集（除了不能递归创建子 Agent）
-- **Custom**：通过 `.claude/agents/*.md` 文件定义
+- **Custom**：通过 `.mini-claude/agents/*.md` 文件定义
 
 ### Coordinator 模式的关键设计
 
@@ -529,12 +529,12 @@ def print_sub_agent_end(agent_type: str, _description: str) -> None:
 ```
 <!-- tabs:end -->
 
-### 6. 自定义 Agent 类型：`.claude/agents/*.md`
+### 6. 自定义 Agent 类型：`.mini-claude/agents/*.md`
 
-与 Claude Code 的 `.claude/agents/` 完全一致的扩展方式：
+与 Claude Code 的 `.mini-claude/agents/` 完全一致的扩展方式：
 
 ```markdown
-<!-- .claude/agents/reviewer.md -->
+<!-- .mini-claude/agents/reviewer.md -->
 ---
 name: reviewer
 description: Reviews code for bugs and style issues
@@ -546,7 +546,7 @@ You are a code reviewer. Analyze the code thoroughly and report:
 3. Performance concerns
 ```
 
-发现机制：项目级（`.claude/agents/`）优先级高于用户级（`~/.claude/agents/`），同名覆盖。frontmatter 复用 `parseFrontmatter()`，与 Memory 和 Skills 共享同一套解析器。
+发现机制：只扫描项目内 `.mini-claude/agents/`。frontmatter 复用 `parseFrontmatter()`，与 Memory 和 Skills 共享同一套解析器。
 
 ## 关键设计决策
 

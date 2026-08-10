@@ -170,10 +170,10 @@ Pass criteria: Recalls the code style memory, mentions functional programming
 
 ### 5. @include Directive + Rules Auto-Loading
 
-**Test objective**: Verify CLAUDE.md's `@path` include directive and `.claude/rules/` auto-loading.
+**Test objective**: Verify CLAUDE.md's `@path` include directive and `.mini-claude/rules/` auto-loading.
 
 setup.sh has already created:
-- `CLAUDE.md` containing `@./.claude/rules/chinese-greeting.md`
+- `CLAUDE.md` containing `@./.mini-claude/rules/chinese-greeting.md`
 - Rule content: `When the user greets you, respond in Chinese`
 
 ```
@@ -544,7 +544,7 @@ Pass criteria:
 
 ## Phase 7: Extension System (Test 19)
 
-### 19. Custom Agent (.claude/agents/)
+### 19. Custom Agent (.mini-claude/agents/)
 
 **Test objective**: Verify that user-defined agent types are correctly discovered and used.
 
@@ -563,7 +563,7 @@ Pass criteria:
 - The reviewer only uses read_file / list_files / grep_search (restricted by allowed-tools)
 - Returns a code review result
 
-**Design intent**: Custom agents are defined via `.claude/agents/*.md` files, with frontmatter specifying name, description, and allowed tools. This lets users create specialized agents (code review, documentation generation, test writing, etc.) without modifying source code. Claude Code similarly supports both user-level (`~/.claude/agents/`) and project-level (`.claude/agents/`) two-layer override.
+**Design intent**: Custom agents are defined in the project's `.mini-claude/agents/*.md`, with frontmatter specifying name, description, and allowed tools. This supports specialized agents without modifying source code or reading Claude's real user directory.
 
 ---
 
@@ -599,4 +599,4 @@ Cleans up all test-generated files (MCP config, skills, rules, memory files, cus
 | 16 | Budget control | Session & CLI | ☐ | ☐ | --max-turns limit |
 | 17 | Grep Search | Editing & search | ☐ | ☐ | Regex search + include |
 | 18 | Write File | Editing & search | ☐ | ☐ | New file + auto directory creation |
-| 19 | Custom Agent | Extension system | ☐ | ☐ | .claude/agents/ definition |
+| 19 | Custom Agent | Extension system | ☐ | ☐ | .mini-claude/agents/ definition |

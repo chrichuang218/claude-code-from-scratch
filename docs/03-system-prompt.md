@@ -178,7 +178,7 @@ export function loadClaudeMd(): string {
     if (parent === dir) break;
     dir = parent;
   }
-  const rules = loadRulesDir(process.cwd());  // .claude/rules/*.md
+  const rules = loadRulesDir(process.cwd());  // .mini-claude/rules/*.md
   const claudeMd = parts.length > 0
     ? "\n\n# Project Instructions (CLAUDE.md)\n" + parts.join("\n\n---\n\n")
     : "";
@@ -243,7 +243,7 @@ def load_claude_md() -> str:
         if parent == d:
             break
         d = parent
-    rules = load_rules_dir(str(Path.cwd()))  # .claude/rules/*.md
+    rules = load_rules_dir(str(Path.cwd()))  # .mini-claude/rules/*.md
     claude_md = "\n\n# Project Instructions (CLAUDE.md)\n" + "\n\n---\n\n".join(parts) if parts else ""
     return claude_md + rules
 
@@ -293,7 +293,7 @@ def build_system_prompt() -> str:
 | Claude Code | mini-claude | 理由 |
 |------------|-------------|------|
 | Static/Dynamic 缓存边界 | 不实现 | 教程项目无需优化 API 成本 |
-| CLAUDE.md 5 层发现 + .claude 子目录 | 从 CWD 向上遍历 + .claude/rules/ | 覆盖常见场景 |
+| CLAUDE.md 5 层发现 + .claude 子目录 | 从 CWD 向上遍历 + .mini-claude/rules/ | 覆盖常见场景 |
 | @include 指令 | 支持 @./path、@~/path、@/path | 完整实现 |
 | 反模式接种（3 条规则） | 完整保留 | 对输出质量影响极大 |
 | 爆炸半径框架 | 完整保留 | 安全性不能简化 |
@@ -302,7 +302,7 @@ def build_system_prompt() -> str:
 
 ### @include 语法与 Rules 自动加载
 
-CLAUDE.md 文件支持 `@` 语法引用外部文件，实现项目配置的模块化。同时，`.claude/rules/*.md` 目录下的规则文件会自动加载。
+CLAUDE.md 文件支持 `@` 语法引用外部文件，实现项目配置的模块化。同时，`.mini-claude/rules/*.md` 目录下的规则文件会自动加载。
 
 <!-- tabs:start -->
 #### **TypeScript**
@@ -353,7 +353,7 @@ function resolveIncludes(
 - **MAX_INCLUDE_DEPTH = 5** 防止嵌套过深
 - 找不到文件时留下 HTML 注释标记，不报错中断
 
-`.claude/rules/*.md` 自动加载：
+`.mini-claude/rules/*.md` 自动加载：
 
 <!-- tabs:start -->
 #### **TypeScript**
@@ -361,7 +361,7 @@ function resolveIncludes(
 // prompt.ts — 规则目录加载
 
 function loadRulesDir(dir: string): string {
-  const rulesDir = join(dir, ".claude", "rules");
+  const rulesDir = join(getMiniClaudeRoot(dir), "rules");
   if (!existsSync(rulesDir)) return "";
   const files = readdirSync(rulesDir).filter(f => f.endsWith(".md")).sort();
   const parts: string[] = [];
@@ -379,13 +379,13 @@ function loadRulesDir(dir: string): string {
 
 ```markdown
 # CLAUDE.md
-@./.claude/rules/chinese-greeting.md
+@./.mini-claude/rules/chinese-greeting.md
 @./docs/coding-style.md
 
 This project uses TypeScript with strict mode.
 ```
 
-加载后，引用会被替换为文件内容。这让团队可以把共享规则放在 `.claude/rules/` 目录下，CLAUDE.md 只需一行引用。
+加载后，引用会被替换为文件内容。这让团队可以把共享规则放在 `.mini-claude/rules/` 目录下，CLAUDE.md 只需一行引用。
 
 loadClaudeMd 整合了三者：向上遍历 CLAUDE.md + @include 解析 + rules 目录：
 

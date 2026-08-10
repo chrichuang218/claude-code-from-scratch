@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .memory import get_memory_dir
 from .frontmatter import parse_frontmatter
+from .paths import get_mini_claude_root
 
 # ─── Permission modes ──────────────────────────────────────
 
@@ -109,7 +110,7 @@ tool_definitions: list[ToolDef] = [
     },
     {
         "name": "skill",
-        "description": "Invoke a registered skill by name. Skills are prompt templates loaded from .claude/skills/. Returns the skill's resolved prompt to follow.",
+        "description": "Invoke a registered skill by name. Skills are prompt templates loaded from .mini-claude/skills/user and project. Returns the skill's resolved prompt to follow.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -485,7 +486,7 @@ def is_dangerous(command: str) -> bool:
     return any(p.search(command) for p in DANGEROUS_PATTERNS)
 
 
-# ─── Permission rules (.claude/settings.json) ───────────────
+# ─── Permission rules (.mini-claude/settings.json) ──────────
 
 
 def _parse_rule(rule: str) -> dict:
@@ -515,10 +516,9 @@ def load_permission_rules() -> dict:
     allow: list[dict] = []
     deny: list[dict] = []
 
-    user_settings = _load_settings(Path.home() / ".claude" / "settings.json")
-    project_settings = _load_settings(Path.cwd() / ".claude" / "settings.json")
+    project_settings = _load_settings(get_mini_claude_root() / "settings.json")
 
-    for settings in [user_settings, project_settings]:
+    for settings in [project_settings]:
         if not settings or "permissions" not in settings:
             continue
         perms = settings["permissions"]

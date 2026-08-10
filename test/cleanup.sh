@@ -6,11 +6,20 @@ set -e
 
 echo "=== 清理测试环境 ==="
 
-rm -f .mcp.json
+node << 'EOF'
+const fs = require("fs");
+const path = ".mini-claude/settings.json";
+if (fs.existsSync(path)) {
+  const settings = JSON.parse(fs.readFileSync(path, "utf8"));
+  delete settings.mcpServers;
+  if (Object.keys(settings).length === 0) fs.rmSync(path);
+  else fs.writeFileSync(path, JSON.stringify(settings, null, 2) + "\n");
+}
+EOF
 rm -f CLAUDE.md
-rm -rf .claude/skills/greet .claude/skills/commit
-rm -rf .claude/rules
-rm -rf .claude/agents
+rm -rf .mini-claude/skills/user/greet .mini-claude/skills/project/commit
+rm -rf .mini-claude/rules
+rm -rf .mini-claude/agents
 rm -f test/quote-test.js
 rm -rf test/tmp
 rm -rf ~/.mini-claude/projects/*/memory/*

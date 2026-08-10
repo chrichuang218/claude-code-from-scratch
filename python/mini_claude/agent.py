@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Callable, Awaitable
 
 import anthropic
+import httpx
 import openai
 
 from .tools import (
@@ -159,6 +160,7 @@ class Agent:
         api_base: str | None = None,
         anthropic_base_url: str | None = None,
         api_key: str | None = None,
+        proxy_url: str | None = None,
         thinking: bool = False,
         max_cost_usd: float | None = None,
         max_turns: int | None = None,
@@ -174,6 +176,7 @@ class Agent:
         self._api_base = api_base
         self._anthropic_base_url = anthropic_base_url
         self._api_key = api_key
+        self._proxy_url = proxy_url or os.environ.get("MINI_CLAUDE_PROXY_URL")
         self.is_sub_agent = is_sub_agent
         self.tools = custom_tools or tool_definitions
         self.max_cost_usd = max_cost_usd
@@ -236,8 +239,19 @@ class Agent:
             self._system_prompt = self._base_system_prompt
 
         # Initialize clients
+        self._http_client = (
+            httpx.AsyncClient(proxy=self._proxy_url)
+            if self._proxy_url
+            else None
+        )
         if self.use_openai:
-            self._openai_client = openai.AsyncOpenAI(base_url=api_base, api_key=api_key)
+            openai_kwargs: dict[str, Any] = {
+                "base_url": api_base,
+                "api_key": api_key,
+            }
+            if self._http_client:
+                openai_kwargs["http_client"] = self._http_client
+            self._openai_client = openai.AsyncOpenAI(**openai_kwargs)
             self._anthropic_client = None
             self._openai_messages.append({"role": "system", "content": self._system_prompt})
         else:
@@ -246,8 +260,17 @@ class Agent:
                 kwargs["api_key"] = api_key
             if anthropic_base_url:
                 kwargs["base_url"] = anthropic_base_url
+            if self._http_client:
+                kwargs["http_client"] = self._http_client
             self._anthropic_client = anthropic.AsyncAnthropic(**kwargs)
             self._openai_client = None
+
+    async def close(self) -> None:
+        await self._mcp_manager.disconnect_all()
+        if self._openai_client:
+            await self._openai_client.close()
+        if self._anthropic_client:
+            await self._anthropic_client.close()
 
     def _resolve_thinking_mode(self) -> str:
         if not self.thinking:
@@ -688,6 +711,7 @@ class Agent:
                 api_base=self._api_base if self.use_openai else None,
                 anthropic_base_url=self._anthropic_base_url if not self.use_openai else None,
                 api_key=self._api_key,
+                proxy_url=self._proxy_url,
                 custom_system_prompt=result["prompt"],
                 custom_tools=tools,
                 is_sub_agent=True,
@@ -702,6 +726,8 @@ class Agent:
             except Exception as e:
                 print_sub_agent_end("skill-fork", inp.get("skill_name", ""))
                 return f"Skill fork error: {e}"
+            finally:
+                await sub_agent.close()
 
         return f'[Skill "{inp.get("skill_name", "")}" activated]\n\n{result["prompt"]}'
 
@@ -834,6 +860,7 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
             api_base=self._api_base if self.use_openai else None,
             anthropic_base_url=self._anthropic_base_url if not self.use_openai else None,
             api_key=self._api_key,
+            proxy_url=self._proxy_url,
             custom_system_prompt=config["system_prompt"],
             custom_tools=config["tools"],
             is_sub_agent=True,
@@ -849,6 +876,8 @@ IMPORTANT: When your plan is complete, you MUST call exit_plan_mode. Do NOT ask 
         except Exception as e:
             print_sub_agent_end(agent_type, description)
             return f"Sub-agent error: {e}"
+        finally:
+            await sub_agent.close()
 
     # ─── Anthropic backend ───────────────────────────────────────
 

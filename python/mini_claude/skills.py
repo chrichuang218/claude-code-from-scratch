@@ -1,4 +1,4 @@
-"""Skills system — discover, parse, and execute .claude/skills/*/SKILL.md
+"""Skills system — discover and execute .mini-claude/skills/{user,project}/*/SKILL.md
 Mirrors Claude Code's skill architecture: frontmatter metadata + prompt templates."""
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .frontmatter import parse_frontmatter
+from .paths import get_mini_claude_root
 
 # ─── Types ──────────────────────────────────────────────────
 
@@ -37,17 +38,23 @@ def discover_skills() -> list[SkillDefinition]:
 
     skills: dict[str, SkillDefinition] = {}
 
-    # User-level skills (lower priority)
-    user_dir = Path.home() / ".claude" / "skills"
+    skills_dir = get_mini_claude_root() / "skills"
+
+    # Simulated user-level skills (lower priority)
+    user_dir = skills_dir / "user"
     _load_skills_from_dir(user_dir, "user", skills)
 
-    # Project-level skills (higher priority, overwrites)
-    project_dir = Path.cwd() / ".claude" / "skills"
+    # Project-level skills (higher priority, overwrites user-level)
+    project_dir = skills_dir / "project"
     _load_skills_from_dir(project_dir, "project", skills)
 
     _cached_skills = list(skills.values())
     return _cached_skills
 
+
+def reset_skill_cache() -> None:
+    global _cached_skills
+    _cached_skills = None
 
 def _load_skills_from_dir(
     base_dir: Path, source: str, skills: dict[str, SkillDefinition]
@@ -164,8 +171,3 @@ def build_skill_descriptions() -> str:
 
     lines.append("To invoke a skill programmatically, use the `skill` tool with the skill name and optional arguments.")
     return "\n".join(lines)
-
-
-def reset_skill_cache() -> None:
-    global _cached_skills
-    _cached_skills = None

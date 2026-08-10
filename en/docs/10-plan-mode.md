@@ -29,7 +29,7 @@ graph TB
 
 Claude Code's Plan Mode is a complete EnterPlanMode / ExitPlanMode tool pair:
 
-1. **Enter**: Switch to read-only mode, generate a plan file (in the `~/.claude/plans/` directory), inject a plan system prompt to constrain Agent behavior
+1. **Enter**: Switch to read-only mode, generate a plan file (in the `~/.mini-claude/plans/` directory), inject a plan system prompt to constrain Agent behavior
 2. **Plan**: The Agent uses read-only tools to explore the code and writes the implementation plan to the plan file
 3. **Exit**: The Agent calls ExitPlanMode, and the user sees the plan and chooses how to execute
 4. **Approve**: The user chooses to clear context and execute, keep context and execute, manually approve each edit, or continue revising
@@ -189,7 +189,7 @@ The plan file path is generated based on the session ID, ensuring each session h
 // agent.ts — Plan file generation
 
 private generatePlanFilePath(): string {
-  const dir = join(homedir(), ".claude", "plans");
+  const dir = join(homedir(), ".mini-claude", "plans");
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   return join(dir, `plan-${this.sessionId}.md`);
 }
@@ -199,7 +199,7 @@ private generatePlanFilePath(): string {
 # agent.py — Plan file generation
 
 def _generate_plan_file_path(self) -> str:
-    d = Path.home() / ".claude" / "plans"
+    d = Path.home() / ".mini-claude" / "plans"
     d.mkdir(parents=True, exist_ok=True)
     return str(d / f"plan-{self.session_id}.md")
 ```
@@ -664,7 +664,7 @@ The difference between the three entry points:
 
 ### Why Write Plan Files to Disk?
 
-Plan file persistence to `~/.claude/plans/` serves two purposes:
+Plan file persistence to `~/.mini-claude/plans/` serves two purposes:
 
 1. **Required for the clear-and-execute option**: After clearing context, the plan content in conversation history is lost. But the plan file remains on disk, so the Agent can re-read it.
 2. **Available across sessions**: Users can see previous plans when restoring a session with `--resume`, or manually browse historical plan files.
@@ -681,7 +681,7 @@ Since the user has approved the plan and chosen automatic execution, they trust 
 
 | Dimension | Claude Code | mini-claude | Difference |
 |-----------|------------|-------------|------------|
-| Plan file | Global plans directory + semantic filenames | `~/.claude/plans/plan-{sessionId}.md` | Simplified naming |
+| Plan file | Global plans directory + semantic filenames | `~/.mini-claude/plans/plan-{sessionId}.md` | Simplified naming |
 | Approval options | Multiple execution modes + permission prompts | 4 options (clear/execute/manual/revise) | Core alignment |
 | Permission integration | Deep integration (7-layer permission system) | checkPermission special branch + plan file whitelist | Simplified but equivalent |
 | Tool loading | Always available | deferred lazy loading | Saves prompt space |

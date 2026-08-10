@@ -45,7 +45,7 @@ We implement the Sub-Agent mode, which is also the most commonly used.
 - **Explore**: Uses Haiku model (cheaper), read-only tool set, specialized for code search
 - **Plan**: Read-only + structured output, designs implementation plans
 - **General**: Full tool set (except it cannot recursively create sub-agents)
-- **Custom**: Defined via `.claude/agents/*.md` files
+- **Custom**: Defined via `.mini-claude/agents/*.md` files
 
 ### Key Design of Coordinator Mode
 
@@ -529,12 +529,12 @@ def print_sub_agent_end(agent_type: str, _description: str) -> None:
 ```
 <!-- tabs:end -->
 
-### 6. Custom Agent Types: `.claude/agents/*.md`
+### 6. Custom Agent Types: `.mini-claude/agents/*.md`
 
-An extension mechanism identical to Claude Code's `.claude/agents/`:
+An extension mechanism identical to Claude Code's `.mini-claude/agents/`:
 
 ```markdown
-<!-- .claude/agents/reviewer.md -->
+<!-- .mini-claude/agents/reviewer.md -->
 ---
 name: reviewer
 description: Reviews code for bugs and style issues
@@ -546,7 +546,7 @@ You are a code reviewer. Analyze the code thoroughly and report:
 3. Performance concerns
 ```
 
-Discovery mechanism: Project-level (`.claude/agents/`) has higher priority than user-level (`~/.claude/agents/`), with same-name override. Frontmatter reuses `parseFrontmatter()`, sharing the same parser with Memory and Skills.
+Discovery scans only the project's `.mini-claude/agents/`. Frontmatter reuses `parseFrontmatter()`, sharing the same parser with Memory and Skills.
 
 ## Key Design Decisions
 

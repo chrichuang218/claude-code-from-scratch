@@ -2,7 +2,7 @@
  * MCP Client — connects to stdio-based MCP servers, discovers and forwards tool calls.
  * Uses raw JSON-RPC over stdio (no SDK dependency for simplicity).
  *
- * Config is read from .claude/settings.json and ~/.claude/settings.json:
+ * Config is read from .mini-claude/settings.json:
  *   { "mcpServers": { "name": { "command": "...", "args": [...], "env": {...} } } }
  *
  * Each MCP tool is exposed with a "mcp__serverName__toolName" prefix to avoid conflicts.
@@ -11,8 +11,8 @@
 import { spawn, type ChildProcess } from "child_process";
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
-import { homedir } from "os";
 import { createInterface, type Interface } from "readline";
+import { getMiniClaudeRoot } from "./paths.js";
 
 // ─── Types ──────────────────────────────────────────────────
 
@@ -27,6 +27,20 @@ interface McpToolInfo {
   description?: string;
   inputSchema?: any;
   serverName: string;
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 // ─── Single MCP connection (one per server) ─────────────────
@@ -137,11 +151,16 @@ class McpConnection {
     return JSON.stringify(result);
   }
 
-  /** Kill the server process. */
-  close(): void {
+  /** Stop the server process and wait for its stdio handles to close. */
+  async close(): Promise<void> {
     this.rl?.close();
-    this.process?.kill();
+    const process = this.process;
     this.process = null;
+    if (!process || process.exitCode !== null || process.signalCode !== null) return;
+
+    const closed = new Promise<void>((resolve) => process.once("close", () => resolve()));
+    process.kill();
+    await closed;
   }
 }
 
@@ -169,20 +188,14 @@ export class McpManager {
       const conn = new McpConnection(name, config);
       try {
         await conn.connect();
-        await Promise.race([
-          conn.initialize(),
-          new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), TIMEOUT_MS)),
-        ]);
-        const serverTools = await Promise.race([
-          conn.listTools(),
-          new Promise<McpToolInfo[]>((_, rej) => setTimeout(() => rej(new Error("timeout")), TIMEOUT_MS)),
-        ]);
+        await withTimeout(conn.initialize(), TIMEOUT_MS);
+        const serverTools = await withTimeout(conn.listTools(), TIMEOUT_MS);
         this.connections.set(name, conn);
         this.tools.push(...serverTools);
         console.error(`[mcp] Connected to '${name}' — ${serverTools.length} tools`);
       } catch (err: any) {
         console.error(`[mcp] Failed to connect to '${name}': ${err.message}`);
-        conn.close();
+        await conn.close();
       }
     }
   }
@@ -218,7 +231,7 @@ export class McpManager {
   /** Disconnect all servers. */
   async disconnectAll(): Promise<void> {
     for (const [, conn] of this.connections) {
-      conn.close();
+      await conn.close();
     }
     this.connections.clear();
     this.tools = [];
@@ -230,17 +243,8 @@ export class McpManager {
   private loadConfigs(): Record<string, McpServerConfig> {
     const merged: Record<string, McpServerConfig> = {};
 
-    // 1. Global: ~/.claude/settings.json
-    const globalPath = join(homedir(), ".claude", "settings.json");
-    this.mergeConfigFile(globalPath, merged);
-
-    // 2. Project: .claude/settings.json (cwd)
-    const projectPath = join(process.cwd(), ".claude", "settings.json");
+    const projectPath = join(getMiniClaudeRoot(), "settings.json");
     this.mergeConfigFile(projectPath, merged);
-
-    // 3. Also check .mcp.json (Claude Code convention)
-    const mcpJsonPath = join(process.cwd(), ".mcp.json");
-    this.mergeConfigFile(mcpJsonPath, merged);
 
     return merged;
   }
