@@ -35,7 +35,7 @@ let mainRequests = 0; // counts every main request (incl. retried) for the statu
 function logServed(backend, category, req, served, exhausted = false, extra = {}) {
   if (!logPath) return;
   try {
-    appendFileSync(logPath, JSON.stringify({ backend, category, served, exhausted, lastUser: lastUserText(req), toolResults: extractToolResults(req), ...extra }) + "\n");
+    appendFileSync(logPath, JSON.stringify({ backend, category, served, exhausted, lastUser: lastUserText(req), system: systemText(req), toolResults: extractToolResults(req), ...extra }) + "\n");
   } catch { /* ignore */ }
 }
 

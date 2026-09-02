@@ -2,7 +2,7 @@
 // REPL against the mock LLM. Node CLI.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runRepl } from "./harness.mjs";
+import { parseServed, runRepl } from "./harness.mjs";
 
 test("/loop interval: re-invokes on the interval, stopped by --max-turns", async () => {
   const { stdout } = await runRepl({
@@ -31,6 +31,55 @@ test("REPL /skills lists skills without an API call", async () => {
     script: {},
   });
   assert.match(stdout, /skills|SKILL\.md/i);
+});
+
+test("REPL fork skill runs in a sub-agent", async () => {
+  const { code, servedLog } = await runRepl({
+    stdin: ["/fork-check ARG_MARKER"],
+
+    sandboxFiles: {
+      ".mini-claude/skills/project/fork-check/SKILL.md": `---
+name: fork-check
+description: integration test
+context: fork
+---
+SYSTEM_SKILL_MARKER
+`,
+    },
+
+    script: {
+      main: [
+        {
+          tool_calls: [
+            {
+              name: "skill",
+              arguments: {
+                skill_name: "fork-check",
+                args: "ARG_MARKER",
+              },
+            },
+          ],
+        },
+        { content: "SUBAGENT_RESULT_MARKER" },
+        { content: "PARENT_FINAL_MARKER" },
+      ],
+    },
+  });
+
+  assert.equal(code, 0);
+
+  const events = parseServed(servedLog)
+    .filter((event) => event.category === "main");
+
+  assert.equal(events.length, 3);
+  assert.match(events[0].lastUser, /fork-check/);
+  assert.equal(events[1].lastUser, "ARG_MARKER");
+  assert.match(events[1].system, /SYSTEM_SKILL_MARKER/);
+  assert.ok(
+    events[2].toolResults.some((result) =>
+      result.includes("SUBAGENT_RESULT_MARKER")
+    )
+  );
 });
 
 test("REPL unknown /command falls through to a normal chat turn", async () => {

@@ -5,7 +5,7 @@ import { Agent } from "./agent.js";
 import { printWelcome, printUserPrompt, printError, printInfo, printPlanForApproval, printPlanApprovalOptions } from "./ui.js";
 import { loadSession, getLatestSessionId } from "./session.js";
 import { listMemories } from "./memory.js";
-import { discoverSkills, resolveSkillPrompt, getSkillByName, executeSkill } from "./skills.js";
+import { discoverSkills, resolveSkillPrompt, getSkillByName } from "./skills.js";
 import { applyProjectSettings, loadProjectSettings } from "./config.js";
 import type { PermissionMode } from "./tools.js";
 
@@ -296,10 +296,7 @@ async function runRepl(agent: Agent) {
           try {
             if (skill.context === "fork") {
               // Fork mode: use skill tool which creates a sub-agent
-              const forkResult = executeSkill(skill.name, cmdArgs);
-              if (forkResult) {
-                await agent.chat(`Use the skill tool to invoke "${skill.name}" with args: ${cmdArgs || "(none)"}`);
-              }
+              await agent.chat(`Use the skill tool to invoke "${skill.name}" with args: ${cmdArgs || "(none)"}`);
             } else {
               // Inline mode: inject resolved prompt
               const resolved = resolveSkillPrompt(skill, cmdArgs);
